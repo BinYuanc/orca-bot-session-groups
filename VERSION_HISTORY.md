@@ -13,3 +13,4 @@
 |0.3.4|2026-12-30|Orca-Bot-Session-Groups-ui-v034|后续升级备份中的实际安装源码|3/3 相同|
 |0.3.5|2026-12-30|Orca-Bot-Session-Groups-ui-v035|后续升级备份中的实际安装源码|3/3 相同|
 |0.3.6|2026-12-31|Orca-Bot-Session-Groups-ui-v036|后续升级备份中的实际安装源码|3/3 相同|
+|0.3.7|2026-12-31|Orca-Bot-Session-Groups-ui-v037|当前实际安装|3/3 相同|

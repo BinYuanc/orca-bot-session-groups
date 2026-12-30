@@ -1,29 +1,25 @@
-# Orca 会话分组 · Windows 本地版 0.1.0
+# Orca 会话分组 · 0.3.7
+本机 Windows 插件源码的唯一 Git 维护仓库。历史见 [VERSION_HISTORY.md](VERSION_HISTORY.md)；旧候选目录与历史原始证据只供追溯，不继续开发、不复制目录发新版本。
 
-在右侧打开「会话分组」，选择 Bot。用「＋ 新建分组」，拖会话到分组；不方便拖动时点会话右边的「⋯」选择目的组。点击组名折叠，点击会话标题打开 Orca 原会话。移除分组只会把会话送回「未分组」，不会关闭或改名。手动刷新可获取新会话；不展示已关闭会话，不自动打开主会话，切 Bot 时各自的分组互不影响。
+## 现行功能
+按 Bot 分组、排序、隐藏/恢复、编号跳转、等你提醒、Bento 总览、时间场景/可换机器人、主题及本机 MCP 主聊天操控。只管理插件自身配置，不发送/删除/关闭原生会话，不读聊天正文。MCP 默认关闭，自主执行默认关闭；详情见 [主聊天操控.md](主聊天操控.md)。本机 Orca 1.4.327 + Node.js 24 对应验收环境，现行 Microsoft Windows；MCP manifest 中记录标准 Node 安装位置，跨电脑部署前按实际 Node 可执行文件路径核对，不含运行时令牌。
 
-## 安装与撤销
-适配作者实测的 Windows、官方默认用户安装位置和 Orca 1.4.327。解压后在本目录使用 PowerShell：
-```powershell
-orca plugin inspect .
-orca plugin install .
-```
-第二条会提示批准所需权限，未批准时不会安装。**自己确认来源和权限后**，运行 Orca 当场给出的、含本次指纹的完整批准命令；不要套用他人指纹。然后：
-```powershell
-orca plugin open local.bot-session-groups
-```
-若提示插件系统未启用，先在 Orca 的 Settings → Plugins 决定是否开启；无工作区时先回到已打开的工作区。禁用：`orca plugin disable local.bot-session-groups`；卸载：`orca plugin uninstall local.bot-session-groups`（会删除插件保存的分组，不删除 Orca 原会话）。不建议常驻使用 dev load：它会监听源码变动。
+## 源码与验证
+- panel/：HTML 面板及状态逻辑；src/：worker 和测试。
+- design-assets/：原创本地 WebP 插画，python tools/embed-art.py 由原图刷新内嵌资源。
+- mcp/：唯一 MCP stdio 源，node mcp/build-manifest.cjs 从两份 MCP 源生成 manifest 中的静态执行参数；必须再跑 node mcp/build-manifest.cjs --check。
+- tests/：隔离合成数据的回归入口。Python 浏览器测试需本机 Chrome 和 Playwright。运行会生成忽略的 evidence 目录。
+- .orca 为官方生成 SDK 类型，不入 Git；运行 orca plugin types . 可再生成。无项目 node_modules 或私有依赖。
 
-## 权限与数据
-此插件需 **trusted-worker（当前 Windows 用户权限）**，不是只读沙箱；原因是 Orca 没有公开的 Bot 专属列表/打开 API，需在本机调用官方 Orca CLI。manifest 声明的附加能力只有 storage:own。源码不访问网络、不直接读写 Orca 会话库、不操作 Git/终端、不自动发送消息。只调用本机官方安装目录下的 orca.exe，使用独立参数数组，强制 local、不经 shell。列表接口返回的对话摘录不写日志、不进面板、不落盘；面板只接收 Bot 标识和名字，以及会话 ID、标题和 Home 标记。分组只在插件自己的存储内保存（按 Bot ID 隔离），打开命令始终传所选 Bot、原会话 ID 和 --focus。仅支持当前 Windows 默认用户安装路径，不支持远程/WSL；网络插件或第三方市场均不需要。并发修改不静默覆盖，冲突需刷新。
+    orca plugin types .
+    orca plugin validate .
+    orca plugin check .
+    orca plugin test .
+    node --test tests/mcp-stdio.test.cjs
+    node mcp/build-manifest.cjs --check
+    python tests/bridge_panel_browser.py
 
-## 验证与证据
-```powershell
-orca plugin validate .
-orca plugin check .
-orca plugin test .
-node tests/read_only_probe.mjs
-# 已安装 Python Playwright 和 Chrome 时
-py -3.12 tests/browser_task.py
-```
-read_only_probe 只读本地列表，输出数量/字段，不打开会话。浏览器回放使用实际 panel/index.html 和 worker 分组代码，CLI/存储为合成替身，不依赖真实 Orca。Chrome 回放与静态 validate/check 不能替代安装后的真实面板验收。未批准加载、未试真实会话跳转、未验证真实 Orca 宿主重启持久性。真实跳转、实际宿主权限和存储重启行为请在获准安装后再测。示例图：evidence/right-panel-fixture.png。
+## 版本维护
+后续统一在本仓库 main 或短期 feature 分支开发，独立验收后提交；版本号只在准备发布时提高。实际安装经用户同意，使用 Orca 官方同ID原地升级；禁止卸载重装来更新，避免丢分组。已交付版本打轻量 tag（如 v0.3.7）。Git 恢复代码不代表回滚实际存储，不能擅自覆盖用户配置。原始运行证据/截图/备份/聊天及私有数据不入仓库。
+
+首次或更新安装须使用 orca plugin inspect .、orca plugin install . 返回的实际权限及当场批准指纹；不得套旧指纹。当前实际已安装 v0.3.7，canonical repo 源码复用其代码，但移除了生成缓存、运行证据及临时补丁，包 contentHash 会变化，不等同已安装包；不得未授权重复安装。
