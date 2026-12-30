@@ -51,10 +51,17 @@ function stateOf(raw:any,strict=false):State{
  if(!uniq(links.map(l=>l.chat)))bad('重复会话关联')
  const rawIcons=raw.icons??[];if(!Array.isArray(rawIcons)||rawIcons.length>15000||!rawIcons.every(x=>exact(x,['chat','icon'])&&arg(x.chat)&&iconValid(x.icon))||!uniq(rawIcons.map(x=>x.chat)))bad('会话图标记录无效或重复');return {rev:raw.rev,groups,links,unfolded:raw.unfolded,hidden:strings(raw.hidden??[],'隐藏会话'),order:strings(raw.order??[],'排序'),icons:rawIcons.map(x=>({chat:x.chat,icon:x.icon}))}
 }
+const cliTimeout=(args:string[])=>{
+ if(args[0]==='agent')return 6500
+ if(args[0]==='bot'&&args[1]==='item')return 6500
+ if(args[0]==='bot'&&args[1]==='list')return 6500
+ if(args[0]==='bot'&&args[1]==='chats'&&args[2]==='--bot')return 6500
+ return 15000
+}
 async function cli(args:string[]):Promise<Obj>{
  if(process.platform!=='win32'||!process.env.LOCALAPPDATA)bad('此版本仅支持本机 Windows')
  const bin=join(process.env.LOCALAPPDATA!,'Programs','orca','resources','bin','orca.exe')
- return new Promise((resolve,reject)=>execFile(bin,[...args,'--environment','local','--json'],{encoding:'utf8',windowsHide:true,shell:false,timeout:(args[0]==='agent'||args[1]==='item'||args[1]==='list'||args[1]==='chats'&&args[2]==='--bot')?6500:15000,maxBuffer:32*1024*1024},(e,out)=>{if(e)return reject(new Error('无法访问本机 Orca，请确认客户端已运行后点刷新。'));try{const x=JSON.parse(out);if(x.ok!==true||!x.result)throw Error();resolve(x.result)}catch{reject(new Error('Orca 未返回预期的列表或操作回执。'))}}))
+ return new Promise((resolve,reject)=>execFile(bin,[...args,'--environment','local','--json'],{encoding:'utf8',windowsHide:true,shell:false,timeout:cliTimeout(args),maxBuffer:32*1024*1024},(e,out)=>{if(e)return reject(new Error(e.killed?'访问本机 Orca 超时，请稍后重试。':'无法访问本机 Orca，请确认客户端已运行后点刷新。'));try{const x=JSON.parse(out);if(x.ok!==true||!x.result)throw Error();resolve(x.result)}catch{reject(new Error('Orca 未返回预期的列表或操作回执。'))}}))
 }
 const project=(x:Obj)=>({id:x.id,title:typeof x.title==='string'&&x.title?x.title:'未命名会话',home:x.home===true,...(Number.isSafeInteger(x.lastActivityAt)&&x.lastActivityAt>=946684800000&&x.lastActivityAt<=Date.now()+60000?{lastActivityAt:x.lastActivityAt}:{})})
 type Chat=ReturnType<typeof project>

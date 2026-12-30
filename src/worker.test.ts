@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import activate,{ makeApi } from './worker'
+import activate,{ makeApi } from './worker.ts'
 import { fixture } from '../tests/fixture.mjs'
 async function fresh(){const f=fixture(),a=makeApi(f.storage,f.run);await a.bots();await a.view({bot:'A'});return {f,a}}
 test('projects title, id, verified home, validated activity; never message fields',async()=>{const {a}=await fresh();const v=await a.view({bot:'A'});assert.deepEqual(v.chats.map(x=>x.id),['x1','x2','x3']);assert.deepEqual(Object.keys(v.chats[0]).sort(),['home','id','lastActivityAt','title']);assert.equal(v.chats[0].home,true);assert.ok(Number.isSafeInteger(v.chats[0].lastActivityAt));assert.equal('lastActivityAt' in v.chats[2],false);assert.ok(!JSON.stringify(v).includes('NEVER_SHOW'))})

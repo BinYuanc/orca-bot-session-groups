@@ -8,7 +8,7 @@ const timestamp=(x:any,now:number)=>Number.isSafeInteger(x)&&x>=946684800000&&x<
 const project=(c:Obj,now:number):Chat=>({id:c.id,title:typeof c.title==='string'&&c.title?c.title.slice(0,240):'未命名会话',home:c.home===true,...(timestamp(c.lastActivityAt,now)?{lastActivityAt:c.lastActivityAt}:{})})
 async function bounded<T>(f:()=>Promise<T>,ms=6000):Promise<T>{let timer:any;try{return await Promise.race([f(),new Promise<T>((_,rej)=>timer=setTimeout(()=>rej(Error('状态读取超时')),ms))])}finally{clearTimeout(timer)}}
 export async function collectStatus(run:(a:string[])=>Promise<Obj>,bots:Bot[],hidden:(bot:string)=>Promise<string[]>,now=Date.now(),totalBots=bots.length){
- const deadline=Date.now()+18000,read=(a:string[])=>{const ms=Math.min(6000,deadline-Date.now());return ms<=0?Promise.reject(Error('状态读取超时')):run(a)};const cohort=bots.slice(0,24),agentPromise=read(['agent','list']).catch(()=>null)
+ const deadline=Date.now()+18000,read=(a:string[])=>{const ms=Math.min(6000,deadline-Date.now());return ms<=0?Promise.reject(Error('状态读取超时')):bounded(()=>run(a),ms)};const cohort=bots.slice(0,24),agentPromise=read(['agent','list']).catch(()=>null)
  const results:Obj[]=Array(cohort.length);let cursor=0
  async function task(b:Bot):Promise<Obj>{
   let chats:Chat[]|null=null,hiddenSet=new Set<string>(),hiddenKnown=true,itemsComplete=true,chatComplete=true
