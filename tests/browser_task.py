@@ -40,8 +40,8 @@ try:
     loc('tab',name='beta').click();expect(loc('button',name='日历检查',exact=True)).to_be_visible();loc('button',name='更多选项').click();expect(loc('button',name='已隐藏会话（0）')).to_be_visible();loc('tab',name='alpha').click();expect(group.get_by_role('button',name='工具验收',exact=True)).to_be_visible()
     loc('button',name='更多选项').click();loc('button',name='已隐藏会话（1）').click();expect(page.locator('.hidden-row')).to_have_count(1)
     loc('button',name='恢复 核对货量').click();expect(page.locator('.hidden-row')).to_have_count(0);loc('button',name='‹ 返回').click();expect(group.get_by_role('button',name='核对货量',exact=True)).to_be_visible()
-    group.locator('.ghead').hover();loc('button',name='管理 工厂验收').click();loc('button',name='重命名').click();loc('textbox',name='分组名称').fill('归档');loc('button',name='保存').click()
-    page.locator('section').filter(has=loc('button',name='▾ 归档',exact=True)).locator('.ghead').click(button='right');loc('button',name='移除分组').click();loc('button',name='移除分组').click()
+    group.locator('.ghead').hover();loc('button',name='管理 工厂验收').click();loc('menuitem',name='重命名').click();loc('textbox',name='分组名称').fill('归档');loc('button',name='保存').click()
+    page.locator('section').filter(has=loc('button',name='▾ 归档',exact=True)).locator('.ghead').click(button='right');loc('menuitem',name='移除分组').click();loc('button',name='移除分组').click()
     expect(page.locator('section')).to_have_count(1);expect(loc('button',name='工具验收',exact=True)).to_be_visible();expect(loc('button',name='核对货量',exact=True)).to_be_visible()
     # Hide two ordinary sessions and restore all in a single panel-only operation.
     for title in ('工具验收','核对货量'):
@@ -78,8 +78,8 @@ try:
     choose_row('工具验收');page.get_by_label('移动到分组').select_option(label='G1');expect(gsection('G1').locator('.row')).to_have_count(1)
     choose_row('核对货量');page.get_by_label('移动到分组').select_option(label='G1');expect(gsection('G1').locator('.row')).to_have_count(2)
     choose_row('核对货量');loc('button',name='上移会话').click();expect(gsection('G1').locator('.row .name').first).to_have_text('核对货量')
-    gsection('G2').locator('.ghead').click(button='right');loc('button',name='上移分组').click();expect(page.locator('.g .fold .name').first).to_have_text('G2')
-    gsection('G1').locator('.ghead').click(button='right');loc('button',name='分组颜色',exact=True).click();loc('dialog',name='分组颜色').get_by_role('button',name='紫色',exact=True).click();gsection('G1').locator('.ghead').click(button='right');loc('button',name='分组图标',exact=True).click();loc('dialog',name='分组图标').get_by_role('button',name='图表',exact=True).click();expect(gsection('G1')).to_have_attribute('data-color','2')
+    gsection('G2').locator('.ghead').click(button='right');loc('menuitem',name='上移分组').click();expect(page.locator('.g .fold .name').first).to_have_text('G2')
+    gsection('G1').locator('.ghead').click(button='right');loc('menuitem',name='分组颜色',exact=True).click();loc('dialog',name='分组颜色').get_by_role('button',name='紫色',exact=True).click();gsection('G1').locator('.ghead').click(button='right');loc('menuitem',name='分组图标',exact=True).click();loc('dialog',name='分组图标').get_by_role('button',name='图表',exact=True).click();expect(gsection('G1')).to_have_attribute('data-color','2')
     req('restart');page.reload();expect(page.locator('.g .fold .name').first).to_have_text('G2');expect(gsection('G1').locator('.row .name').first).to_have_text('核对货量');expect(gsection('G1')).to_have_attribute('data-color','2')
     gsection('G1').locator('.fold').click();expect(loc('button',name='▸ G1')).to_be_visible();loc('tab',name='beta').click();expect(loc('button',name='日历检查',exact=True)).to_be_visible();loc('tab',name='alpha').click();expect(gsection('G1').locator('.row')).to_have_count(2)
     settings();page.get_by_label('组内会话排序').select_option('recent');page.get_by_label('分组排序').select_option('recent');loc('checkbox',name='记住各 Bot 的展开状态').check();loc('checkbox',name='显示最近活动时间').check();loc('checkbox',name='显示会话数量').check();page.get_by_label('列表密度').select_option('compact');save_back()
@@ -107,4 +107,5 @@ try:
     browser.close()
 finally:
  proc.stdin.close();proc.wait(timeout=5)
+
 

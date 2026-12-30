@@ -39,7 +39,7 @@ try:
   loc('button',name='Bento 总览').click();expect(page.locator('.bento-card.needs').filter(has_text='货量口径复核')).to_contain_text('3 待办')
   loc('button',name='返回会话树').click();loc('tab',name='操作').click();expect(page.locator('.row[data-chat=collision]')).to_be_visible();loc('tab',name='衡').click();expect(page.locator('.row[data-chat=run]')).to_be_visible()
   # No-color selectable, persistent in config; no native change.
-  page.locator('.g').filter(has_text='数据分析').first.locator('.ghead').click(button='right');loc('button',name='分组颜色',exact=True).click();loc('dialog',name='分组颜色').get_by_role('button',name='无色',exact=True).click();expect(page.locator('.g[data-color=none]')).to_have_count(1)
+  page.locator('.g').filter(has_text='数据分析').first.locator('.ghead').click(button='right');loc('menuitem',name='分组颜色',exact=True).click();loc('dialog',name='分组颜色').get_by_role('button',name='无色',exact=True).click();expect(page.locator('.g[data-color=none]')).to_have_count(1)
   assert req('view',{'bot':'A'})['state']['groups'][0]['color']=='none'
   loc('button',name='编号跳转').click();expect(page.get_by_role('dialog',name='编号跳转')).to_be_visible();expect(loc('button',name='跳转编号 1')).to_be_visible();page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-jump-350.png'));page.locator('.jump-page h2').click();page.keyboard.press('Escape');expect(page.locator('.jump-page')).to_have_count(0)
   loc('button',name='更多选项').click();loc('button',name='设置',exact=True).click();expect(page.get_by_text('显示方式',exact=True)).to_be_visible();page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-settings-350.png'));loc('button',name='‹ 返回').click()

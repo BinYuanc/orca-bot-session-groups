@@ -12,14 +12,14 @@ try:
   page.goto((root/'panel/index.html').as_uri());expect(page.locator('.waiting-row')).to_have_count(3)
   loc=page.get_by_role;g=page.locator('.g').filter(has_text='数据分析').first
   g.locator('.ghead').click(button='right');expect(loc('button',name='外观',exact=True)).to_have_count(0)
-  loc('button',name='分组颜色',exact=True).click();d=loc('dialog',name='分组颜色');expect(d).to_be_visible();expect(d.locator('select')).to_have_count(0);expect(d.locator('.choice-option')).to_have_count(8)
+  loc('menuitem',name='分组颜色',exact=True).click();d=loc('dialog',name='分组颜色');expect(d).to_be_visible();expect(d.locator('select')).to_have_count(0);expect(d.locator('.choice-option')).to_have_count(9)
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-color-popup-350.png'))
   assert d.locator('[aria-pressed=true]').evaluate('e=>document.activeElement===e')
   before=req('view',{'bot':'A'})['state'];page.keyboard.press('Escape');expect(d).to_have_count(0);assert req('view',{'bot':'A'})['state']==before
-  expect(loc('button',name='分组颜色',exact=True)).to_be_focused()
-  loc('button',name='分组颜色',exact=True).click();d.get_by_role('button',name='紫色',exact=True).click();expect(g).to_have_attribute('data-color','2');expect(d).to_have_count(0)
+  expect(g.get_by_role('button',name='管理 数据分析')).to_be_focused()
+  g.locator('.ghead').click(button='right');loc('menuitem',name='分组颜色',exact=True).click();d.get_by_role('button',name='紫色',exact=True).click();expect(g).to_have_attribute('data-color','2');expect(d).to_have_count(0)
   assert req('view',{'bot':'A'})['state']['groups'][0]['color']=='2'
-  g.locator('.ghead').click(button='right');loc('button',name='分组图标',exact=True).click();d=loc('dialog',name='分组图标');expect(d.locator('.choice-glyph svg')).to_have_count(6);expect(d.locator('select')).to_have_count(0)
+  g.locator('.ghead').click(button='right');loc('menuitem',name='分组图标',exact=True).click();d=loc('dialog',name='分组图标');expect(d.locator('.choice-glyph svg')).to_have_count(6);expect(d.locator('select')).to_have_count(0)
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-group-icon-popup-350.png'));d.get_by_role('button',name='星标',exact=True).click();expect(d).to_have_count(0);assert req('view',{'bot':'A'})['state']['groups'][0]['icon']=='star'
   page.locator('.row[data-chat=review]').click(button='right');loc('button',name='会话图标',exact=True).click();d=loc('dialog',name='会话图标');expect(d.get_by_role('button',name='无图标')).to_have_attribute('aria-pressed','true');expect(d.locator('select')).to_have_count(0)
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-chat-icon-popup-350.png'));d.get_by_role('button',name='图表',exact=True).click();expect(page.locator('.row[data-chat=review] .open svg')).to_have_count(1)
@@ -29,10 +29,11 @@ try:
   loc('button',name='分组颜色 数据分析').click();d=loc('dialog',name='分组颜色');page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-settings-color-popup-350.png'));before=req('view',{'bot':'A'})['state'];page.mouse.click(1,1);expect(d).to_have_count(0);assert req('view',{'bot':'A'})['state']==before
   loc('button',name='分组颜色 数据分析').click();page.emulate_media(color_scheme='dark');page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-color-popup-dark-350.png'));d.get_by_role('button',name='无色').click();assert req('view',{'bot':'A'})['state']['groups'][0]['color']=='none'
   page.emulate_media(color_scheme='light');loc('button',name='‹ 返回').click();loc('button',name='‹ 返回').click();expect(g).to_have_attribute('data-color','none')
-  loc('tab',name='操作').click();assert page.locator('.g[data-color=none]').count()==0;loc('tab',name='衡').click();expect(g).to_have_attribute('data-color','none')
+  loc('tab',name='操作').click();expect(loc('tab',name='操作')).to_have_attribute('aria-selected','true');expect(loc('tab',name='操作')).not_to_be_disabled();assert page.locator('.g[data-color=none]').count()==0;loc('tab',name='衡').click();expect(g).to_have_attribute('data-color','none')
   assert page.locator('select[aria-label="分组颜色"],select[aria-label="分组图标"],select[aria-label="会话图标"]').count()==0
   print('PASS unified three entrypoints: popup color/icon immediate saves, light/dark, ESC/outside no write, focus, no old select, no icon removal, restart, Bot isolation, settings reuse')
   b.close()
 finally:
  proc.stdin.close();proc.wait(timeout=5)
+
 
