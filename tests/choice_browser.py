@@ -12,14 +12,14 @@ try:
   page.goto((root/'panel/index.html').as_uri());expect(page.locator('.waiting-row')).to_have_count(3)
   loc=page.get_by_role;g=page.locator('.g').filter(has_text='数据分析').first
   g.locator('.ghead').click(button='right');expect(loc('button',name='外观',exact=True)).to_have_count(0)
-  loc('menuitem',name='分组颜色',exact=True).click();d=loc('dialog',name='分组颜色');expect(d).to_be_visible();expect(d.locator('select')).to_have_count(0);expect(d.locator('.choice-option')).to_have_count(9)
+  loc('menu').get_by_role('button',name='自定义颜色').click();d=loc('dialog',name='分组颜色');expect(d).to_be_visible();expect(d.locator('select')).to_have_count(0);expect(d.locator('.choice-option')).to_have_count(0)
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-color-popup-350.png'))
-  assert d.locator('[aria-pressed=true]').evaluate('e=>document.activeElement===e')
+  expect(d.get_by_label('自定义颜色 HEX')).to_be_focused()
   before=req('view',{'bot':'A'})['state'];page.keyboard.press('Escape');expect(d).to_have_count(0);assert req('view',{'bot':'A'})['state']==before
   expect(g.get_by_role('button',name='管理 数据分析')).to_be_focused()
-  g.locator('.ghead').click(button='right');loc('menuitem',name='分组颜色',exact=True).click();d.get_by_role('button',name='紫色',exact=True).click();expect(g).to_have_attribute('data-color','2');expect(d).to_have_count(0)
+  g.locator('.ghead').click(button='right');loc('menu').get_by_role('button',name='紫色',exact=True).click();expect(g).to_have_attribute('data-color','2');expect(d).to_have_count(0)
   assert req('view',{'bot':'A'})['state']['groups'][0]['color']=='2'
-  g.locator('.ghead').click(button='right');loc('menuitem',name='分组图标',exact=True).click();d=loc('dialog',name='分组图标');expect(d.locator('.choice-glyph svg')).to_have_count(6);expect(d.locator('select')).to_have_count(0)
+  g.locator('.ghead').click(button='right');loc('menu').get_by_role('button',name='分组图标',exact=True).click();d=loc('dialog',name='分组图标');expect(d.locator('.choice-glyph svg')).to_have_count(6);expect(d.locator('select')).to_have_count(0)
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-group-icon-popup-350.png'));d.get_by_role('button',name='星标',exact=True).click();expect(d).to_have_count(0);assert req('view',{'bot':'A'})['state']['groups'][0]['icon']=='star'
   page.locator('.row[data-chat=review]').click(button='right');loc('menuitem',name='会话图标',exact=True).click();d=loc('dialog',name='会话图标');expect(d.get_by_role('button',name='无图标')).to_have_attribute('aria-pressed','true');expect(d.locator('select')).to_have_count(0)
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v026-chat-icon-popup-350.png'));d.get_by_role('button',name='图表',exact=True).click();expect(page.locator('.row[data-chat=review] .open svg')).to_have_count(1)
