@@ -25,7 +25,7 @@ try:
   expect(page.locator('.row[data-chat=review] .status-dot')).to_have_class('status-dot needs')
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v027-no-wait-350.png'))
   assert req('view',{'bot':'B'})['state']['hidden']==['hidden']
-  loc('button',name='更多选项').click();loc('button',name='已收起提醒',exact=True).click();expect(page.locator('.restore-reminder-row')).to_have_count(3);page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v027-restore-350.png'));loc('button',name='恢复提醒：衡 · 货量口径复核').click();expect(page.locator('.restore-reminder-row')).to_have_count(2);loc('button',name='‹ 返回').click();expect(page.locator('.waiting-row')).to_have_count(1)
+  loc('button',name='更多选项').click();loc('menuitem',name='已收起提醒',exact=True).click();expect(page.locator('.restore-reminder-row')).to_have_count(3);page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v027-restore-350.png'));loc('button',name='恢复提醒：衡 · 货量口径复核').click();expect(page.locator('.restore-reminder-row')).to_have_count(2);loc('button',name='‹ 返回').click();expect(page.locator('.waiting-row')).to_have_count(1)
   loc('button',name='Bento 总览').click();expect(page.locator('.bento-card.working .status-dot')).to_have_class('status-dot working');expect(page.locator('.bento-card.needs .status-dot')).to_have_class('status-dot needs');assert style('.bento-card.working .status-dot')['animation']=='status-spin'
   page.emulate_media(color_scheme='dark');assert style('.bento-card.working .status-dot')['color']=='rgb(147, 183, 232)'
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v027-dark-bento-350.png'))

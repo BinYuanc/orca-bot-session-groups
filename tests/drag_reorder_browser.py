@@ -32,7 +32,7 @@ try:
   # Backend failure after optimistic reorder restores view and leaves storage unchanged.
   page.evaluate('window.failDrop=true');r=drag_begin_chat(stable[0]);last=page.locator('.row[data-chat="'+stable[-1]+'"]').bounding_box();page.mouse.move(r['x']+8,last['y']+last['height']/2+6,steps=8);page.wait_for_timeout(150);page.mouse.up();expect(page.locator('#status')).to_contain_text('已恢复原顺序');assert rows(gid)==stable and state()['rev']==rev;page.evaluate('window.failDrop=false')
   # Existing keyboard/menu fallback and automatic modes.
-  page.locator('.row[data-chat="'+stable[-1]+'"]').click(button='right');loc('button',name='上移会话').click();expect(page.locator('.g[data-group="'+gid+'"]>.row[data-chat]').nth(1)).to_have_attribute('data-chat',stable[-1])
+  page.locator('.row[data-chat="'+stable[-1]+'"]').click(button='right');loc('menuitem',name='上移会话').click();expect(page.locator('.g[data-group="'+gid+'"]>.row[data-chat]').nth(1)).to_have_attribute('data-chat',stable[-1])
   expect(page.locator('.pinned .sort-grip')).to_have_count(0);expect(page.locator('.waiting-zone .sort-grip')).to_have_count(0)
   v=req('view',{'bot':'A'});req('saveSettings',{'basePreferences':v['prefs'],'preferences':{**v['prefs'],'chatSort':'recent','groupSort':'recent'}});req('restart');page.reload();expect(page.locator('.row')).to_have_count(6);expect(page.locator('.sort-grip')).to_have_count(0)
   # Bento hover and spotlight are visual-only, direct clickable item still opens exact original session.

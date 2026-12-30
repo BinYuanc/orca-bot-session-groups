@@ -14,14 +14,14 @@ try:
     page.expose_function('bridge',lambda n,p:req(n.split('.')[-1],p))
     page.add_init_script("""window.holdAnchor=false;window.orca={plugin:{request:async(n,p={})=>{if(n==='groups.saveAnchor'&&window.holdAnchor)await new Promise(r=>window.releaseHeldAnchor=r);return window.bridge(n,p)}}}""")
     page.goto((root/'panel/index.html').as_uri());expect(page.locator('.row')).to_have_count(57);page.wait_for_timeout(450)
-    page.locator('[data-chat=c1]').click(button='right');expect(page.get_by_role('button',name='隐藏会话')).to_be_visible()
+    page.locator('[data-chat=c1]').click(button='right');expect(page.get_by_role('menuitem',name='隐藏会话')).to_be_visible();page.evaluate("window.oldAction=[...document.querySelectorAll('[role=menuitem]')].find(b=>b.getAttribute('aria-label')==='隐藏会话')");page.keyboard.press('Escape')
     # Slow anchor during real user Bot navigation. Try even a manually dispatched old DOM action.
     page.evaluate("()=>{window.holdAnchor=true;const l=document.querySelector('#list');l.scrollTop=420}")
     page.get_by_role('tab',name='测试助手').click()
     page.wait_for_function("()=>typeof window.releaseHeldAnchor==='function'")
     assert page.locator('#list').evaluate('(e)=>e.inert') is True
     assert page.get_by_role('tab',name='工作助手').is_disabled()
-    page.evaluate("()=>[...document.querySelectorAll('.actions button')].find(b=>b.textContent==='隐藏会话').click()")
+    page.evaluate("()=>window.oldAction.click()")
     page.evaluate("()=>{window.holdAnchor=false;window.releaseHeldAnchor()}")
     expect(page.locator('.row')).to_have_count(29);expect(page.get_by_role('tab',name='测试助手')).to_have_attribute('aria-selected','true')
     assert req('view',{'bot':'B'})['state']['hidden']==['b1'];assert req('view',{'bot':'A'})['state']['hidden']==[]

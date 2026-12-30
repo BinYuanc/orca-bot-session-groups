@@ -32,30 +32,30 @@ try:
     req('restart');page.reload();expect(loc('button',name='▸ 工厂验收')).to_be_visible();assert page.locator('section').filter(has=loc('button',name='▸ 工厂验收',exact=True)).get_attribute('data-color')==color
     loc('tab',name='beta').click();expect(loc('button',name='日历检查',exact=True)).to_be_visible();assert not page.get_by_text('工厂验收').count();assert page.locator('.pinned').count()==0
     loc('tab',name='alpha').click();loc('button',name='▸ 工厂验收').click();expect(group.get_by_role('button',name='工具验收',exact=True)).to_be_visible()
-    page.locator('.row').filter(has=loc('button',name='核对货量',exact=True)).hover();loc('button',name='移动 核对货量',exact=True).click();page.get_by_label('移动到分组').select_option(label='工厂验收');expect(group.get_by_role('button',name='核对货量',exact=True)).to_be_visible()
-    group.locator('.row').filter(has=loc('button',name='核对货量',exact=True)).click(button='right');loc('button',name='隐藏会话',exact=True).click()
+    page.locator('.row').filter(has=loc('button',name='核对货量',exact=True)).hover();loc('button',name='移动 核对货量',exact=True).click();loc('menuitem',name='移动到分组').click();loc('menu',name='移动到分组').get_by_role('menuitem',name='工厂验收',exact=True).click();expect(group.get_by_role('button',name='核对货量',exact=True)).to_be_visible()
+    group.locator('.row').filter(has=loc('button',name='核对货量',exact=True)).click(button='right');loc('menuitem',name='隐藏会话',exact=True).click()
     expect(group.get_by_role('button',name='核对货量',exact=True)).to_have_count(0)
     expect(group.locator('.count')).to_have_text('1');expect(page.locator('.tab[aria-selected=true] .badge')).to_have_text('2')
     req('restart');page.reload();expect(loc('button',name='▾ 工厂验收',exact=True)).to_be_visible();expect(page.locator('.tab[aria-selected=true] .badge')).to_have_text('2')
-    loc('tab',name='beta').click();expect(loc('button',name='日历检查',exact=True)).to_be_visible();loc('button',name='更多选项').click();expect(loc('button',name='已隐藏会话（0）')).to_be_visible();loc('tab',name='alpha').click();expect(group.get_by_role('button',name='工具验收',exact=True)).to_be_visible()
-    loc('button',name='更多选项').click();loc('button',name='已隐藏会话（1）').click();expect(page.locator('.hidden-row')).to_have_count(1)
+    loc('tab',name='beta').click();expect(loc('button',name='日历检查',exact=True)).to_be_visible();loc('button',name='更多选项').click();expect(loc('menuitem',name='已隐藏会话（0）')).to_be_visible();page.keyboard.press('Escape');loc('tab',name='alpha').click();expect(group.get_by_role('button',name='工具验收',exact=True)).to_be_visible()
+    loc('button',name='更多选项').click();loc('menuitem',name='已隐藏会话（1）').click();expect(page.locator('.hidden-row')).to_have_count(1)
     loc('button',name='恢复 核对货量').click();expect(page.locator('.hidden-row')).to_have_count(0);loc('button',name='‹ 返回').click();expect(group.get_by_role('button',name='核对货量',exact=True)).to_be_visible()
     group.locator('.ghead').hover();loc('button',name='管理 工厂验收').click();loc('menuitem',name='重命名').click();loc('textbox',name='分组名称').fill('归档');loc('button',name='保存').click()
     page.locator('section').filter(has=loc('button',name='▾ 归档',exact=True)).locator('.ghead').click(button='right');loc('menuitem',name='移除分组').click();loc('button',name='移除分组').click()
     expect(page.locator('section')).to_have_count(1);expect(loc('button',name='工具验收',exact=True)).to_be_visible();expect(loc('button',name='核对货量',exact=True)).to_be_visible()
     # Hide two ordinary sessions and restore all in a single panel-only operation.
     for title in ('工具验收','核对货量'):
-      page.locator('.row').filter(has=loc('button',name=title,exact=True)).click(button='right');loc('button',name='隐藏会话',exact=True).click()
+      page.locator('.row').filter(has=loc('button',name=title,exact=True)).click(button='right');loc('menuitem',name='隐藏会话',exact=True).click()
       expect(loc('button',name=title,exact=True)).to_have_count(0)
     expect(page.locator('.tab[aria-selected=true] .badge')).to_have_text('1')
     expect(loc('button',name='主聊天',exact=True)).to_be_visible()
-    loc('button',name='更多选项').click();loc('button',name='已隐藏会话（2）').click()
+    loc('button',name='更多选项').click();loc('menuitem',name='已隐藏会话（2）').click()
     expect(page.locator('.hidden-row')).to_have_count(2);loc('button',name='恢复全部').click();expect(page.locator('.hidden-row')).to_have_count(0)
     loc('button',name='‹ 返回').click();expect(page.locator('.tab[aria-selected=true] .badge')).to_have_text('3')
 
     # v015 settings, manual ordering and visuals.
     def settings():
-        loc('button',name='更多选项').click();loc('button',name='设置',exact=True).click()
+        loc('button',name='更多选项').click();loc('menuitem',name='设置',exact=True).click()
     def save_back():
         loc('button',name='保存设置').click();expect(page.get_by_role('status')).to_have_text('设置已保存');loc('button',name='‹ 返回').click()
     def gsection(n):
@@ -69,15 +69,15 @@ try:
     assert page.locator('.row').first.evaluate('(e)=>getComputedStyle(e,"::before").content')!='none'
     compact=page.locator('.row').first.bounding_box()['height']
     settings();loc('checkbox',name='显示最近活动时间').uncheck();loc('checkbox',name='显示会话数量').uncheck();page.get_by_label('列表密度').select_option('comfortable');page.get_by_label('组内会话排序').select_option('manual');loc('checkbox',name='记住各 Bot 的展开状态').uncheck();save_back()
-    expect(page.locator('.meta')).to_have_count(0);expect(page.locator('.count,.badge')).to_have_count(0)
+    expect(page.locator('.meta')).to_have_count(0);expect(page.locator('.count:visible,.badge:visible')).to_have_count(0)
     assert page.locator('.row').first.bounding_box()['height']>compact
-    choose_row('核对货量');loc('button',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='星标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(1)
+    choose_row('核对货量');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='星标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(1)
     req('restart');page.reload();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(1)
-    choose_row('核对货量');loc('button',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='无图标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(0)
+    choose_row('核对货量');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='无图标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(0)
     create('G1');create('G2')
-    choose_row('工具验收');page.get_by_label('移动到分组').select_option(label='G1');expect(gsection('G1').locator('.row')).to_have_count(1)
-    choose_row('核对货量');page.get_by_label('移动到分组').select_option(label='G1');expect(gsection('G1').locator('.row')).to_have_count(2)
-    choose_row('核对货量');loc('button',name='上移会话').click();expect(gsection('G1').locator('.row .name').first).to_have_text('核对货量')
+    choose_row('工具验收');loc('menuitem',name='移动到分组').click();loc('menu',name='移动到分组').get_by_role('menuitem',name='G1',exact=True).click();expect(gsection('G1').locator('.row')).to_have_count(1)
+    choose_row('核对货量');loc('menuitem',name='移动到分组').click();loc('menu',name='移动到分组').get_by_role('menuitem',name='G1',exact=True).click();expect(gsection('G1').locator('.row')).to_have_count(2)
+    choose_row('核对货量');loc('menuitem',name='上移会话').click();expect(gsection('G1').locator('.row .name').first).to_have_text('核对货量')
     gsection('G2').locator('.ghead').click(button='right');loc('menuitem',name='上移分组').click();expect(page.locator('.g .fold .name').first).to_have_text('G2')
     gsection('G1').locator('.ghead').click(button='right');loc('menuitem',name='分组颜色',exact=True).click();loc('dialog',name='分组颜色').get_by_role('button',name='紫色',exact=True).click();gsection('G1').locator('.ghead').click(button='right');loc('menuitem',name='分组图标',exact=True).click();loc('dialog',name='分组图标').get_by_role('button',name='图表',exact=True).click();expect(gsection('G1')).to_have_attribute('data-color','2')
     req('restart');page.reload();expect(page.locator('.g .fold .name').first).to_have_text('G2');expect(gsection('G1').locator('.row .name').first).to_have_text('核对货量');expect(gsection('G1')).to_have_attribute('data-color','2')
@@ -87,7 +87,7 @@ try:
     assert page.locator('.meta').count()>0;assert page.locator('.count').count()>0
     gsection('G1').locator('.fold').click();expect(loc('button',name='▸ G1')).to_be_visible();req('restart');page.reload();expect(loc('button',name='▸ G1')).to_be_visible();loc('button',name='▸ G1').click()
     settings();page.get_by_label('组内会话排序').select_option('manual');page.get_by_label('分组排序').select_option('manual');save_back();expect(page.locator('.g .fold .name').first).to_have_text('G2');expect(gsection('G1').locator('.row .name').first).to_have_text('核对货量')
-    choose_row('工具验收');loc('button',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='文档',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='工具验收')).locator('.open svg')).to_have_count(1)
+    choose_row('工具验收');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='文档',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='工具验收')).locator('.open svg')).to_have_count(1)
     settings();loc('button',name='导出配置').click();text=loc('textbox',name='导出 JSON').input_value();conf=json.loads(text);loc('button',name='保存 JSON 文件').click();expect(page.get_by_role('status')).to_have_text('JSON 已保存');assert page.evaluate('window.savedJson.data')==text;assert page.evaluate('window.savedJson.mimeType')=='application/json'
     assert conf['format']=='orca-session-groups' and conf['version']==1 and 'NEVER_SHOW' not in text
     assert any(g['name']=='G1' and g['color']=='2' and g['icon']=='chart' for b in conf['bots'] for g in b['state']['groups'])
@@ -97,8 +97,8 @@ try:
     conf['bots'][0]['state']['groups'][0]['name']='导入后组';conf['preferences']['showCount']=False
     page.locator('input[type=file]').set_input_files({'name':'backup.json','mimeType':'application/json','buffer':json.dumps(conf,ensure_ascii=False).encode('utf-8')});expect(loc('textbox',name='导入 JSON')).to_have_value(json.dumps(conf,ensure_ascii=False));loc('button',name='预览导入').click();expect(page.locator('.settings-preview')).to_be_visible()
     exported=req('exportConfig');assert not any(g['name']=='导入后组' for b in exported['bots'] for g in b['state']['groups'])
-    loc('button',name='确认导入').click();expect(page.locator('.g .fold .name').first).to_have_text('导入后组');expect(page.locator('.count,.badge')).to_have_count(0)
-    req('restart');page.reload();expect(page.locator('.g .fold .name').first).to_have_text('导入后组');expect(page.locator('.count,.badge')).to_have_count(0)
+    loc('button',name='确认导入').click();expect(page.locator('.g .fold .name').first).to_have_text('导入后组');expect(page.locator('.count:visible,.badge:visible')).to_have_count(0)
+    req('restart');page.reload();expect(page.locator('.g .fold .name').first).to_have_text('导入后组');expect(page.locator('.count:visible,.badge:visible')).to_have_count(0)
 
     assert not page.get_by_text('NEVER_SHOW').count()
     for width in (280,320,350,430):
@@ -107,5 +107,7 @@ try:
     browser.close()
 finally:
  proc.stdin.close();proc.wait(timeout=5)
+
+
 
 

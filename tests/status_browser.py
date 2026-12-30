@@ -31,7 +31,7 @@ try:
     expect(page.locator('.row[data-chat=review] .status-dot')).to_have_class('status-dot needs')
     expect(page.locator('#activity-summary')).to_contain_text('已收起 1')
     req('restart');page.reload();expect(page.locator('.waiting-row')).to_have_count(2)
-    loc('button',name='更多选项').click();loc('button',name='已收起提醒').click();expect(loc('button',name='恢复提醒：衡 · 货量口径复核')).to_be_visible()
+    loc('button',name='更多选项').click();loc('menuitem',name='已收起提醒').click();expect(loc('button',name='恢复提醒：衡 · 货量口径复核')).to_be_visible()
     page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v022-dismissed-350.png'))
     loc('button',name='恢复提醒：衡 · 货量口径复核').click();loc('button',name='‹ 返回').click();expect(page.locator('.waiting-row')).to_have_count(3)
     loc('button',name='操作 · 异常修复需确认',exact=True).click();expect(page.locator('#status')).to_have_text('已打开原会话')
@@ -39,7 +39,7 @@ try:
     assert req('view',{'bot':'B'})['state']['hidden']==['hidden']
     # delay a read-only refresh while switching Bot; stale result must not misbind duplicate IDs.
     page.evaluate('window.holdStatus=true')
-    loc('button',name='更多选项').click();loc('button',name='刷新状态').click()
+    loc('button',name='更多选项').click();loc('menuitem',name='刷新状态').click()
     page.wait_for_function("typeof window.releaseStatus==='function'")
     loc('tab',name='操作').click();expect(page.locator('.row[data-chat=collision]')).to_be_visible()
     page.evaluate('window.holdStatus=false;window.releaseStatus()')
@@ -52,7 +52,7 @@ try:
     old=req('lastOpen');page.get_by_label('选择要编号的会话').focus();page.keyboard.press('3');assert req('lastOpen')==old
     page.locator('.jump-page h2').click();page.keyboard.press('3');expect(page.locator('#status')).to_have_text('已打开原会话');assert req('lastOpen')==['bot','chats','open','run','--bot','衡','--focus']
     loc('button',name='‹ 返回').click()
-    page.locator('[data-chat=review]').click(button='right');loc('button',name='设置编号').click();expect(loc('button',name='绑定编号 1')).to_be_visible()
+    page.locator('[data-chat=review]').click(button='right');loc('menuitem',name='设置编号').click();expect(loc('button',name='绑定编号 1')).to_be_visible()
     loc('button',name='绑定编号 1').click();expect(page.locator('.slot-confirm')).to_be_visible();loc('button',name='取消',exact=True).click()
     loc('button',name='绑定编号 1').click();loc('button',name='确认替换').click();expect(loc('button',name='跳转编号 1')).to_contain_text('货量口径复核')
     req('restart');page.reload();expect(page.locator('.waiting-row')).to_have_count(3)

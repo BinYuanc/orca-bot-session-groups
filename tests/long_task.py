@@ -34,7 +34,7 @@ try:
     loc('tab',name='测试助手').click();page.wait_for_timeout(450);actual=page.locator('[data-chat=b18]').bounding_box()['y']-page.locator('#list').bounding_box()['y'];assert abs(actual-z['offset'])<=3,(actual,z)
     loc('tab',name='工作助手').click();expect(page.locator('.row')).to_have_count(57);page.wait_for_timeout(400)
     page.locator('#list').evaluate('(e)=>e.scrollTop=0')
-    loc('button',name='更多选项').click();loc('button',name='整理会话').click();expect(page.locator('.bulk')).to_be_visible()
+    loc('button',name='更多选项').click();loc('menuitem',name='整理会话').click();expect(page.locator('.bulk')).to_be_visible()
     assert page.locator('.pinned input').count()==0
     for i in range(1,9):loc('checkbox',name='选择 任务会话 '+str(i).zfill(2),exact=True).check()
     expect(page.locator('.bulk strong')).to_have_text('已选 8 条')
@@ -46,18 +46,18 @@ try:
     loc('button',name='撤销隐藏').click();expect(page.locator('.row')).to_have_count(57)
     loc('button',name='退出整理').click();expect(page.locator('.bulk')).to_have_count(0);assert page.locator('.row input').count()==0
     # Hidden destination is actual group, secondary page only returns/local actions.
-    row=page.locator('[data-chat=c1]');row.click(button='right');loc('button',name='隐藏会话').click();expect(page.locator('.row')).to_have_count(56)
-    loc('button',name='更多选项').click();loc('button',name='已隐藏会话（1）').click();expect(page.locator('.hidden-bot')).to_have_text('当前 Bot：工作助手');expect(page.locator('.destination')).to_have_text('恢复至 专项任务');expect(loc('button',name='更多选项')).not_to_be_visible();loc('button',name='恢复 任务会话 01').click();expect(page.locator('.hidden-row')).to_have_count(0);loc('button',name='‹ 返回').click()
+    row=page.locator('[data-chat=c1]');row.click(button='right');loc('menuitem',name='隐藏会话').click();expect(page.locator('.row')).to_have_count(56)
+    loc('button',name='更多选项').click();loc('menuitem',name='已隐藏会话（1）').click();expect(page.locator('.hidden-bot')).to_have_text('当前 Bot：工作助手');expect(page.locator('.destination')).to_have_text('恢复至 专项任务');expect(loc('button',name='更多选项')).not_to_be_visible();loc('button',name='恢复 任务会话 01').click();expect(page.locator('.hidden-row')).to_have_count(0);loc('button',name='‹ 返回').click()
     # Folded group time only; unfolded group head omits.
     g=page.locator('section.g').filter(has=loc('button',name='▾ 日常工作',exact=True));expect(g.locator('.ghead .meta')).to_have_count(0);g.locator('.fold').click()
     folded=page.locator('section.g').filter(has=loc('button',name='▸ 日常工作',exact=True));expect(folded.locator('.ghead .meta')).to_have_count(1);folded.locator('.fold').click()
     # Settings guard: unchanged exit no prompt, actual edit cannot disappear.
     def settings():
-      loc('button',name='更多选项').click();loc('button',name='设置',exact=True).click()
+      loc('button',name='更多选项').click();loc('menuitem',name='设置',exact=True).click()
     settings();expect(loc('button',name='新建分组')).not_to_be_visible();loc('button',name='‹ 返回').click();expect(page.locator('.draft-warning')).to_have_count(0)
     settings();loc('checkbox',name='显示会话数量').uncheck();loc('button',name='‹ 返回').click();expect(page.locator('.draft-warning')).to_be_visible();loc('button',name='继续编辑').click();expect(loc('checkbox',name='显示会话数量')).not_to_be_checked();loc('button',name='‹ 返回').click();loc('button',name='放弃并返回').click();expect(page.locator('.tab[aria-selected=true] .badge')).to_have_text('58')
     # R01 export warning and fresh roundtrip. Close a grouped fake row only.
-    req('closeForTest',{'chat':'c9'});loc('button',name='更多选项').click();loc('button',name='刷新会话').click();expect(page.locator('.row')).to_have_count(56)
+    req('closeForTest',{'chat':'c9'});loc('button',name='更多选项').click();loc('menuitem',name='刷新会话').click();expect(page.locator('.row')).to_have_count(56)
     settings();loc('button',name='导出配置').click();expect(page.get_by_text('导出已跳过',exact=False)).to_be_visible();text=loc('textbox',name='导出 JSON').input_value();cfg=json.loads(text);assert cfg['skippedReferences']>=1;assert all(l['chat']!='c9' for l in cfg['bots'][0]['state']['links'])
     loc('button',name='‹ 返回').click();loc('button',name='导入配置').click();loc('textbox',name='导入 JSON').fill(text);loc('button',name='预览导入').click();expect(loc('button',name='确认导入')).to_be_visible();loc('button',name='确认导入').click();expect(page.locator('.row')).to_have_count(56);settings();loc('button',name='导入配置').click()
     # Change distribution at same counts; preview is read only and concrete.

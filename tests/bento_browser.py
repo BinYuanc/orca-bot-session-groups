@@ -35,14 +35,14 @@ try:
   page.set_viewport_size({'width':350,'height':760});page.emulate_media(color_scheme='dark');page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-bento-dark-350.png'));page.emulate_media(color_scheme='light')
   loc('button',name='收起本次提醒：衡 · 货量口径复核').click();expect(page.locator('.bento-card.needs')).to_have_count(2)
   loc('button',name='返回会话树').click();expect(page.locator('.waiting-zone .dismiss-x[aria-label^=收起本次提醒]')).to_have_count(2)
-  req('newItem',{'bot':'衡','uid':'r3','chat':'review'});time.sleep(2.6);loc('button',name='更多选项').click();loc('button',name='刷新状态').click();expect(page.locator('.waiting-row')).to_have_count(3)
+  req('newItem',{'bot':'衡','uid':'r3','chat':'review'});time.sleep(2.6);loc('button',name='更多选项').click();loc('menuitem',name='刷新状态').click();expect(page.locator('.waiting-row')).to_have_count(3)
   loc('button',name='Bento 总览').click();expect(page.locator('.bento-card.needs').filter(has_text='货量口径复核')).to_contain_text('3 待办')
   loc('button',name='返回会话树').click();loc('tab',name='操作').click();expect(page.locator('.row[data-chat=collision]')).to_be_visible();loc('tab',name='衡').click();expect(page.locator('.row[data-chat=run]')).to_be_visible()
   # No-color selectable, persistent in config; no native change.
   page.locator('.g').filter(has_text='数据分析').first.locator('.ghead').click(button='right');loc('menuitem',name='分组颜色',exact=True).click();loc('dialog',name='分组颜色').get_by_role('button',name='无色',exact=True).click();expect(page.locator('.g[data-color=none]')).to_have_count(1)
   assert req('view',{'bot':'A'})['state']['groups'][0]['color']=='none'
   loc('button',name='编号跳转').click();expect(page.get_by_role('dialog',name='编号跳转')).to_be_visible();expect(loc('button',name='跳转编号 1')).to_be_visible();page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-jump-350.png'));page.locator('.jump-page h2').click();page.keyboard.press('Escape');expect(page.locator('.jump-page')).to_have_count(0)
-  loc('button',name='更多选项').click();loc('button',name='设置',exact=True).click();expect(page.get_by_text('显示方式',exact=True)).to_be_visible();page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-settings-350.png'));loc('button',name='‹ 返回').click()
+  loc('button',name='更多选项').click();loc('menuitem',name='设置',exact=True).click();expect(page.get_by_text('显示方式',exact=True)).to_be_visible();page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-settings-350.png'));loc('button',name='‹ 返回').click()
   req('fail',{'on':True});req('restart');page.reload();expect(page.locator('#activity-summary')).to_contain_text('未确认');loc('button',name='Bento 总览').click();expect(page.locator('.bento-card.needs')).to_have_count(0);expect(page.locator('.bento-section').first).to_contain_text('没有已确认');assert '等你拍板0' not in page.locator('.bento-section').first.inner_text()
   print('PASS: reference folder block + no line + green static dot completion, tree dismissal/Bento shared restore/new UID, real exact clicks, hidden absent focus/recent, actual timestamps, 320/350/450 2 columns, dark, Bot switch, no-color, jump dialog/Escape, settings and failure coverage')
   b.close()
