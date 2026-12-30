@@ -14,7 +14,7 @@ try:
   assert page.locator('.row').first.evaluate("e=>getComputedStyle(e,'::before').display")=='none'
   assert page.locator('.row[data-chat=done] .status-dot').evaluate("e=>getComputedStyle(e).color")=='rgb(49, 130, 91)'
   assert page.locator('.row[data-chat=done] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='none'
-  assert page.locator('.row[data-chat=run] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='status-breathe'
+  assert page.locator('.row[data-chat=run] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='status-spin'
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-tree-350.png'))
   loc('button',name='收起本次提醒：衡 · 货量口径复核').click();expect(page.locator('.waiting-row')).to_have_count(2)
   loc('button',name='Bento 总览').click();expect(page.locator('.bento-page')).to_be_visible();expect(page.locator('.bento-card.needs')).to_have_count(2)
@@ -44,7 +44,7 @@ try:
   loc('button',name='编号跳转').click();expect(page.get_by_role('dialog',name='编号跳转')).to_be_visible();expect(loc('button',name='跳转编号 1')).to_be_visible();page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-jump-350.png'));page.locator('.jump-page h2').click();page.keyboard.press('Escape');expect(page.locator('.jump-page')).to_have_count(0)
   loc('button',name='更多选项').click();loc('button',name='设置',exact=True).click();expect(page.get_by_text('显示方式',exact=True)).to_be_visible();page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v024-settings-350.png'));loc('button',name='‹ 返回').click()
   req('fail',{'on':True});req('restart');page.reload();expect(page.locator('#activity-summary')).to_contain_text('未确认');loc('button',name='Bento 总览').click();expect(page.locator('.bento-card.needs')).to_have_count(0);expect(page.locator('.bento-section').first).to_contain_text('没有已确认');assert '等你拍板0' not in page.locator('.bento-section').first.inner_text()
-  print('PASS: reference folder block + no line + green static completion, tree dismissal/Bento shared restore/new UID, real exact clicks, hidden absent focus/recent, actual timestamps, 320/350/450 2 columns, dark, Bot switch, no-color, jump dialog/Escape, settings and failure coverage')
+  print('PASS: reference folder block + no line + green static dot completion, tree dismissal/Bento shared restore/new UID, real exact clicks, hidden absent focus/recent, actual timestamps, 320/350/450 2 columns, dark, Bot switch, no-color, jump dialog/Escape, settings and failure coverage')
   b.close()
 finally:
  proc.stdin.close();proc.wait(timeout=5)

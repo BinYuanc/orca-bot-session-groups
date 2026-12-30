@@ -17,15 +17,15 @@ try:
     expect(page.locator('.row[data-chat=run] .status-dot')).to_have_class('status-dot working')
     expect(page.locator('.row[data-chat=done] .status-dot')).to_have_class('status-dot done')
     expect(page.locator('.row[data-chat=idle] .status-dot')).to_have_class('status-dot idle')
-    expect(page.locator('.row[data-chat=unknown] .status-dot')).to_have_count(0)
-    expect(page.locator('.row[data-chat=collision] .status-dot')).to_have_count(0)
+    expect(page.locator('.row[data-chat=unknown] .status-dot')).to_have_class('status-dot unknown')
+    expect(page.locator('.row[data-chat=collision] .status-dot')).to_have_class('status-dot unknown')
     assert '等你' in page.locator('#activity-summary').inner_text() and '未确认' in page.locator('#activity-summary').inner_text()
     expect(page.locator('.waiting-row').filter(has_text='异常修复需确认')).to_contain_text('已隐藏')
     assert 'NEVER_SHOW' not in page.locator('body').inner_text()
     page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v022-status-and-waiting-350.png'))
-    assert page.locator('.row[data-chat=review] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='status-breathe'
+    assert page.locator('.row[data-chat=run] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='status-spin'
     assert page.locator('.row[data-chat=done] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='none'
-    page.emulate_media(reduced_motion='reduce');assert page.locator('.row[data-chat=review] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='none'
+    page.emulate_media(reduced_motion='reduce');assert page.locator('.row[data-chat=run] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='none'
     page.emulate_media(reduced_motion='no-preference')
     loc('button',name='收起本次提醒：衡 · 货量口径复核').click();expect(page.locator('.waiting-row')).to_have_count(2)
     expect(page.locator('.row[data-chat=review] .status-dot')).to_have_class('status-dot needs')
@@ -33,7 +33,7 @@ try:
     req('restart');page.reload();expect(page.locator('.waiting-row')).to_have_count(2)
     loc('button',name='更多选项').click();loc('button',name='已收起提醒').click();expect(loc('button',name='恢复提醒：衡 · 货量口径复核')).to_be_visible()
     page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v022-dismissed-350.png'))
-    loc('button',name='恢复提醒：衡 · 货量口径复核').click();expect(page.locator('.waiting-row')).to_have_count(3)
+    loc('button',name='恢复提醒：衡 · 货量口径复核').click();loc('button',name='‹ 返回').click();expect(page.locator('.waiting-row')).to_have_count(3)
     loc('button',name='操作 · 异常修复需确认',exact=True).click();expect(page.locator('#status')).to_have_text('已打开原会话')
     assert req('lastOpen')==['bot','chats','open','hidden','--bot','操作','--focus']
     assert req('view',{'bot':'B'})['state']['hidden']==['hidden']
@@ -44,7 +44,7 @@ try:
     loc('tab',name='操作').click();expect(page.locator('.row[data-chat=collision]')).to_be_visible()
     page.evaluate('window.holdStatus=false;window.releaseStatus()')
     expect(page.locator('.row[data-chat=collision] .status-dot')).to_have_class('status-dot needs')
-    loc('tab',name='衡').click();expect(page.locator('.row[data-chat=collision] .status-dot')).to_have_count(0)
+    loc('tab',name='衡').click();expect(page.locator('.row[data-chat=collision] .status-dot')).to_have_class('status-dot unknown')
     # jump list keyboard is only active inside focused non-input panel region.
     loc('button',name='编号跳转').click();expect(loc('button',name='跳转编号 1')).to_be_visible();expect(loc('button',name='跳转编号 2')).to_be_disabled()
     expect(page.get_by_text('操作 · 已隐藏')).to_be_visible()
@@ -63,7 +63,7 @@ try:
     # fresh unavailable state must not falsely report zero or mark completed.
     req('fail',{'on':True});req('restart');page.reload();expect(page.locator('#activity-summary')).to_contain_text('未确认');expect(page.locator('.waiting-row')).to_have_count(0)
     assert '等你 0' not in page.locator('#activity-summary').inner_text() and '运行 0' not in page.locator('#activity-summary').inner_text()
-    assert page.locator('.row .status-dot').count()==0
+    assert page.locator('.row .status-dot:not(.unknown)').count()==0
     print('PASS: actual status+waiting UI, unknown/needs priority, duplicate Bot ID scope, hidden wait opening unchanged, delayed global refresh, number assignment/confirm/cancel/restart/clear/expired, panel focus keyboard and input non-capture, failure no false zero')
     b.close()
 finally:
