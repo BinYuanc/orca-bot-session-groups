@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "bot-session-groups",
   "name": "会话分组",
-  "version": "0.1.0",
+  "version": "0.2.6",
   "description": "按 Bot 整理本机会话，点击打开原会话。",
   "engines": {
     "orca": ">=1.4.327"
@@ -17,7 +17,60 @@
         "title": "会话分组",
         "icon": "folder",
         "entry": "panel/index.html",
-        "ui": "html"
+        "ui": "html",
+        "whenHidden": "close"
+      }
+    ],
+    "commands": [
+      {
+        "id": "groups.openJump",
+        "title": "会话分组：打开编号清单",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump1",
+        "title": "会话分组：跳转编号 1",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump2",
+        "title": "会话分组：跳转编号 2",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump3",
+        "title": "会话分组：跳转编号 3",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump4",
+        "title": "会话分组：跳转编号 4",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump5",
+        "title": "会话分组：跳转编号 5",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump6",
+        "title": "会话分组：跳转编号 6",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump7",
+        "title": "会话分组：跳转编号 7",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump8",
+        "title": "会话分组：跳转编号 8",
+        "when": "global"
+      },
+      {
+        "id": "groups.jump9",
+        "title": "会话分组：跳转编号 9",
+        "when": "global"
       }
     ]
   },
