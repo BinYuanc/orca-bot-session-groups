@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "bot-session-groups",
   "name": "会话分组",
-  "version": "0.3.3",
+  "version": "0.3.4",
   "description": "按 Bot 整理本机会话，点击打开原会话。",
   "engines": {
     "orca": ">=1.4.327"

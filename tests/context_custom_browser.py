@@ -14,7 +14,7 @@ try:
   rect=lambda:page.locator('.g').evaluate_all("xs=>xs.map(e=>[e.getBoundingClientRect().top,e.getBoundingClientRect().height])")
   prior=rect();scroll=page.locator('#list').evaluate('e=>e.scrollTop');g.locator('.ghead').click(button='right');m=loc('menu',name='管理 数据分析')
   expect(m).to_be_visible();assert rect()==prior;assert page.locator('#list').evaluate('e=>e.scrollTop')==scroll
-  assert m.locator('select').count()==0;assert m.locator('[role=menuitem]:visible').count()==4
+  assert m.locator('select').count()==0;assert m.locator('[role=menuitem]:visible').count()==2
   box=m.bounding_box();assert box['x']>=0 and box['y']>=0 and box['x']+box['width']<=350 and box['y']+box['height']<=760
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v028-group-context-350.png'))
   page.keyboard.press('ArrowDown');expect(m.get_by_role('menuitemcheckbox',name='置顶分组')).to_be_focused();page.keyboard.press('Escape');expect(m).to_have_count(0);expect(g.get_by_role('button',name='管理 数据分析')).to_be_focused()

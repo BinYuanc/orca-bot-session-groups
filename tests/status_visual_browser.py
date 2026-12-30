@@ -21,7 +21,7 @@ try:
   # remove all three confirmed waiting cards; verify no empty sticky area at all
   for title in ['衡 · 货量口径复核','操作 · 异常修复需确认','操作 · 操作待办']:
    loc('button',name='收起本次提醒：'+title,exact=True).click()
-  expect(page.locator('.waiting-zone')).to_have_count(0);expect(page.locator('#activity-summary')).to_contain_text('已收起 3')
+  expect(page.locator('.waiting-zone')).to_have_count(0);expect(page.locator('#activity-summary')).to_have_count(0);loc('button',name='更多选项').click();expect(loc('menuitem',name='已收起提醒').locator('.overflow-badge')).to_have_text('3');page.keyboard.press('Escape')
   expect(page.locator('.row[data-chat=review] .status-dot')).to_have_class('status-dot needs')
   page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v027-no-wait-350.png'))
   assert req('view',{'bot':'B'})['state']['hidden']==['hidden']

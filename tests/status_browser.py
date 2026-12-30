@@ -19,7 +19,7 @@ try:
     expect(page.locator('.row[data-chat=idle] .status-dot')).to_have_class('status-dot idle')
     expect(page.locator('.row[data-chat=unknown] .status-dot')).to_have_class('status-dot unknown')
     expect(page.locator('.row[data-chat=collision] .status-dot')).to_have_class('status-dot unknown')
-    assert '等你' in page.locator('#activity-summary').inner_text() and '未确认' in page.locator('#activity-summary').inner_text()
+    expect(page.locator('#activity-summary')).to_have_count(0);assert req('status')['partial']
     expect(page.locator('.waiting-row').filter(has_text='异常修复需确认')).to_contain_text('已隐藏')
     assert 'NEVER_SHOW' not in page.locator('body').inner_text()
     page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v022-status-and-waiting-350.png'))
@@ -29,7 +29,7 @@ try:
     page.emulate_media(reduced_motion='no-preference')
     loc('button',name='收起本次提醒：衡 · 货量口径复核').click();expect(page.locator('.waiting-row')).to_have_count(2)
     expect(page.locator('.row[data-chat=review] .status-dot')).to_have_class('status-dot needs')
-    expect(page.locator('#activity-summary')).to_contain_text('已收起 1')
+    loc('button',name='更多选项').click();expect(loc('menuitem',name='已收起提醒').locator('.overflow-badge')).to_have_text('1');page.keyboard.press('Escape')
     req('restart');page.reload();expect(page.locator('.waiting-row')).to_have_count(2)
     loc('button',name='更多选项').click();loc('menuitem',name='已收起提醒').click();expect(loc('button',name='恢复提醒：衡 · 货量口径复核')).to_be_visible()
     page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v022-dismissed-350.png'))
@@ -61,8 +61,8 @@ try:
     loc('button',name='‹ 返回').click();req('close',{'bot':'衡','chat':'run'});loc('button',name='编号跳转').click();expect(loc('button',name='跳转编号 3')).to_be_disabled()
     loc('button',name='‹ 返回').click()
     # fresh unavailable state must not falsely report zero or mark completed.
-    req('fail',{'on':True});req('restart');page.reload();expect(page.locator('#activity-summary')).to_contain_text('未确认');expect(page.locator('.waiting-row')).to_have_count(0)
-    assert '等你 0' not in page.locator('#activity-summary').inner_text() and '运行 0' not in page.locator('#activity-summary').inner_text()
+    req('fail',{'on':True});req('restart');page.reload();expect(page.locator('#activity-summary')).to_have_count(0);expect(page.locator('.waiting-row')).to_have_count(0)
+    assert req('status')['partial'] and not page.locator('#activity-summary').count()
     assert page.locator('.row .status-dot:not(.unknown)').count()==0
     print('PASS: actual status+waiting UI, unknown/needs priority, duplicate Bot ID scope, hidden wait opening unchanged, delayed global refresh, number assignment/confirm/cancel/restart/clear/expired, panel focus keyboard and input non-capture, failure no false zero')
     b.close()
