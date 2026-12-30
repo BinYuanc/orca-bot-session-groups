@@ -64,16 +64,16 @@ try:
         r=page.locator('.row').filter(has=loc('button',name=n,exact=True));r.click(button='right');return r
     def create(n):
         loc('button',name='新建分组').click();loc('textbox',name='分组名称').fill(n);loc('button',name='保存',exact=True).click()
-    expect(page.locator('.row .open svg')).to_have_count(0)
+    expect(page.locator('.row .open svg:not(.status-glyph)')).to_have_count(0)
     assert page.locator('.pinned').evaluate('(e)=>getComputedStyle(e).paddingLeft')=='0px'
     assert page.locator('.row').first.evaluate('(e)=>getComputedStyle(e,"::before").content')!='none'
     compact=page.locator('.row').first.bounding_box()['height']
     settings();loc('checkbox',name='显示最近活动时间').uncheck();loc('checkbox',name='显示会话数量').uncheck();page.get_by_label('列表密度').select_option('comfortable');page.get_by_label('组内会话排序').select_option('manual');loc('checkbox',name='记住各 Bot 的展开状态').uncheck();save_back()
     expect(page.locator('.meta')).to_have_count(0);expect(page.locator('.count:visible,.badge:visible')).to_have_count(0)
     assert page.locator('.row').first.bounding_box()['height']>compact
-    choose_row('核对货量');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='星标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(1)
-    req('restart');page.reload();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(1)
-    choose_row('核对货量');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='无图标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg')).to_have_count(0)
+    choose_row('核对货量');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='星标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg:not(.status-glyph)')).to_have_count(1)
+    req('restart');page.reload();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg:not(.status-glyph)')).to_have_count(1)
+    choose_row('核对货量');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='无图标',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='核对货量')).locator('.open svg:not(.status-glyph)')).to_have_count(0)
     create('G1');create('G2')
     choose_row('工具验收');loc('menuitem',name='移动到分组').click();loc('menu',name='移动到分组').get_by_role('menuitem',name='G1',exact=True).click();expect(gsection('G1').locator('.row')).to_have_count(1)
     choose_row('核对货量');loc('menuitem',name='移动到分组').click();loc('menu',name='移动到分组').get_by_role('menuitem',name='G1',exact=True).click();expect(gsection('G1').locator('.row')).to_have_count(2)
@@ -87,7 +87,7 @@ try:
     assert page.locator('.meta').count()>0;assert page.locator('.count').count()>0
     gsection('G1').locator('.fold').click();expect(loc('button',name='▸ G1')).to_be_visible();req('restart');page.reload();expect(loc('button',name='▸ G1')).to_be_visible();loc('button',name='▸ G1').click()
     settings();page.get_by_label('组内会话排序').select_option('manual');page.get_by_label('分组排序').select_option('manual');save_back();expect(page.locator('.g .fold .name').first).to_have_text('G2');expect(gsection('G1').locator('.row .name').first).to_have_text('核对货量')
-    choose_row('工具验收');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='文档',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='工具验收')).locator('.open svg')).to_have_count(1)
+    choose_row('工具验收');loc('menuitem',name='会话图标',exact=True).click();loc('dialog',name='会话图标').get_by_role('button',name='文档',exact=True).click();expect(page.locator('.row').filter(has=loc('button',name='工具验收')).locator('.open svg:not(.status-glyph)')).to_have_count(1)
     settings();loc('button',name='导出配置').click();text=loc('textbox',name='导出 JSON').input_value();conf=json.loads(text);loc('button',name='保存 JSON 文件').click();expect(page.get_by_role('status')).to_have_text('JSON 已保存');assert page.evaluate('window.savedJson.data')==text;assert page.evaluate('window.savedJson.mimeType')=='application/json'
     assert conf['format']=='orca-session-groups' and conf['version']==1 and 'NEVER_SHOW' not in text
     assert any(g['name']=='G1' and g['color']=='2' and g['icon']=='chart' for b in conf['bots'] for g in b['state']['groups'])

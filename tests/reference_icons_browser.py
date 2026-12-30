@@ -1,0 +1,16 @@
+from pathlib import Path
+from playwright.sync_api import sync_playwright,expect
+import subprocess,json
+root=Path(__file__).resolve().parents[1];proc=subprocess.Popen(['node','--disable-warning=ExperimentalWarning',str(root/'tests/status-driver.mjs')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,encoding='utf-8',cwd=root)
+def req(n,p={}):
+ proc.stdin.write(json.dumps({'name':n,'p':p},ensure_ascii=False)+'\n');proc.stdin.flush();r=json.loads(proc.stdout.readline());assert r['ok'],r;return r.get('data')
+try:
+ with sync_playwright() as pw:
+  b=pw.chromium.launch(channel='chrome',headless=True);page=b.new_page(viewport={'width':350,'height':760});page.expose_function('bridge',lambda n,p:req(n.split('.')[-1],p));page.add_init_script('window.orca={plugin:{request:(n,p={})=>window.bridge(n,p)}}');loc=page.get_by_role;page.goto((root/'panel/index.html').as_uri());expect(page.locator('.waiting-row')).to_have_count(3)
+  g=page.locator('.g').filter(has_text='数据分析').first
+  def gp():g.locator('.ghead').click(button='right');loc('menu',name='管理 数据分析').get_by_role('button',name='分组图标').click();return loc('dialog',name='分组图标')
+  d=gp();keys=['立方体','代码','层叠'];forbidden=[]
+  for k in keys:expect(d.get_by_role('button',name=k,exact=True)).to_have_count(1)
+  colors=[d.get_by_role('button',name=k,exact=True).locator('.choice-glyph').evaluate('e=>getComputedStyle(e).color') for k in keys];assert len(set(colors))==3,colors;page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v036-built-in-icons.png'));d.get_by_role('button',name='立方体',exact=True).click();assert req('view',{'bot':'A'})['state']['groups'][0]['icon']=='cube';g.locator('.ghead').click(button='right');loc('menu').get_by_role('button',name='紫色',exact=True).click();assert req('view',{'bot':'A'})['state']['groups'][0]['icon']=='cube'
+  row=page.locator('.row[data-chat=review]');row.click(button='right');loc('menuitem',name='会话图标').click();d=loc('dialog',name='会话图标');forbidden=[d.get_by_role('button',name=k,exact=True).count() for k in keys];assert forbidden==[1,1,1];d.get_by_role('button',name='代码',exact=True).click();assert req('view',{'bot':'A'})['state']['icons'][0]['icon']=='code';g2=page.locator('.g').filter(has_text='工程开发').first;g2.locator('.ghead').click(button='right');loc('menu',name='管理 工程开发').get_by_role('button',name='分组图标').click();loc('dialog',name='分组图标').get_by_role('button',name='层叠',exact=True).click();assert req('view',{'bot':'A'})['state']['groups'][1]['icon']=='layers';conf=req('exportConfig');q=req('previewImport',{'text':json.dumps(conf,ensure_ascii=False)});req('applyImport',{'token':q['token']});req('restart');page.reload();expect(g).to_be_visible();s=req('view',{'bot':'A'})['state'];assert [x['icon'] for x in s['groups']]==['cube','layers'] and s['icons'][0]['icon']=='code';page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v036-built-in-icons-tree.png'));print('PASS 3 unique colored picker icon previews, shared group/child, actual save, color preserved, export/import/restart');b.close()
+finally:proc.stdin.close();proc.wait(timeout=5)

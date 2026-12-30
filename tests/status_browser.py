@@ -23,9 +23,9 @@ try:
     expect(page.locator('.waiting-row').filter(has_text='异常修复需确认')).to_contain_text('已隐藏')
     assert 'NEVER_SHOW' not in page.locator('body').inner_text()
     page.mouse.move(0,0);page.screenshot(path=str(root/'evidence/v022-status-and-waiting-350.png'))
-    assert page.locator('.row[data-chat=run] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='status-spin'
+    assert page.locator('.row[data-chat=run] .status-dot .status-wave i').first.evaluate("e=>getComputedStyle(e).animationName")=='status-bars'
     assert page.locator('.row[data-chat=done] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='none'
-    page.emulate_media(reduced_motion='reduce');assert page.locator('.row[data-chat=run] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='none'
+    page.emulate_media(reduced_motion='reduce');assert page.locator('.row[data-chat=run] .status-dot .status-wave i').first.evaluate("e=>getComputedStyle(e).animationName")=='none'
     page.emulate_media(reduced_motion='no-preference')
     loc('button',name='收起本次提醒：衡 · 货量口径复核').click();expect(page.locator('.waiting-row')).to_have_count(2)
     expect(page.locator('.row[data-chat=review] .status-dot')).to_have_class('status-dot needs')
