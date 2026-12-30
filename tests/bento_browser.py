@@ -10,8 +10,8 @@ try:
   b=pw.chromium.launch(channel='chrome',headless=True);page=b.new_page(viewport={'width':350,'height':760},color_scheme='light')
   page.expose_function('bridge',lambda n,p:req(n.split('.')[-1],p));page.add_init_script("window.orca={plugin:{request:(n,p={})=>window.bridge(n,p)}}")
   loc=page.get_by_role;page.goto((root/'panel/index.html').as_uri());expect(page.locator('.waiting-row')).to_have_count(3)
-  assert page.locator('.g[data-color]').first.evaluate("e=>getComputedStyle(e).borderRadius")=='13px'
-  assert page.locator('.row').first.evaluate("e=>getComputedStyle(e,'::before').display")=='none'
+  assert page.locator('.g[data-color]').first.evaluate("e=>getComputedStyle(e).borderRadius")=='0px'
+  assert page.locator('.row').first.evaluate("e=>getComputedStyle(e,'::before').display")=='block'
   assert page.locator('.row[data-chat=done] .status-dot').evaluate("e=>getComputedStyle(e).color")=='rgb(49, 130, 91)'
   assert page.locator('.row[data-chat=done] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='none'
   assert page.locator('.row[data-chat=run] .status-dot').evaluate("e=>getComputedStyle(e).animationName")=='status-spin'
