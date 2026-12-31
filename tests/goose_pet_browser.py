@@ -127,6 +127,18 @@ try:
         cx, cy = r["x"]+r["width"]/2, r["y"]+r["height"]/2
         page.mouse.move(cx+70,cy,steps=4)
         frame(PACK["gaze"]["right"])
+        blend = mount.locator("canvas.pet-pack-gaze-blend")
+        expect(blend).to_have_count(1)
+        page.wait_for_function("e=>e.dataset.active==='true'", arg=blend.element_handle())
+        # Intermediate angles must visibly mix adjacent gaze frames rather than jump between whole bitmaps.
+        page.mouse.move(cx+70,cy+29,steps=8)
+        page.wait_for_function("e=>Number(e.dataset.mixCount)>=2&&e.dataset.active==='true'", arg=blend.element_handle())
+        page.wait_for_function("e=>Number(getComputedStyle(e).opacity)>0.85", arg=blend.element_handle())
+        mix = blend.evaluate("e=>({count:Number(e.dataset.mixCount),alpha:[...e.getContext('2d').getImageData(0,0,e.width,e.height).data].filter((v,i)=>i%4===3&&v>0).length})")
+        assert mix["count"]>=2 and mix["alpha"]>100, mix
+        receipt["continuousGazeMix"] = mix
+        page.mouse.move(cx+70,cy,steps=4)
+        frame(PACK["gaze"]["right"])
         first = mount.evaluate("(e)=>getComputedStyle(e).transform")
         page.wait_for_timeout(160)
         second = mount.evaluate("(e)=>getComputedStyle(e).transform")
@@ -141,6 +153,7 @@ try:
         frame(PACK["animations"]["waiting"]["frames"][0])
         page.wait_for_function("getComputedStyle(document.getElementById('robot-avatar')).transform==='none'")
         page.wait_for_function("petPackState.timer===null&&!petPackState.playing&&!petPackState.gazeActive")
+        expect(blend).to_have_attribute("data-active", "false")
         receipt["direction"] = {"right":first, "settled":second, "left":third, "stopped":True}
 
         actions = []

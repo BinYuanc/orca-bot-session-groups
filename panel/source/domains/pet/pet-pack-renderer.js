@@ -6,6 +6,7 @@ const petPackState = {
   visible: false,
   reduced: false,
   image: null,
+  blend: null,
   frame: '',
   direction: 'center',
   gazeActive: false,
@@ -62,6 +63,7 @@ function pausePetPack() {
   petPackState.action = '';
   petPackState.direction = 'center';
   petPackState.gazeActive = false;
+  petPackState.blend?.hide();
   const mount = $('robot-avatar');
   if (petPackState.pack && mount) mount.style.transform = '';
 }
@@ -70,6 +72,8 @@ function clearPetPack() {
   const state = petPackState;
   if (!state.pack && !state.image) return;
   pausePetPack();
+  state.blend?.dispose();
+  state.blend = null;
   state.pack = null;
   state.scope = null;
   state.image = null;
@@ -95,17 +99,30 @@ function setPetPackGaze(x, y) {
   const state = petPackState;
   if (!petPackVisibleNow() || state.reduced || !state.gazeActive) return;
   const directions = ['right', 'downRight', 'down', 'downLeft', 'left', 'upLeft', 'up', 'upRight'];
-  const step = Math.round(Math.atan2(y, x) / (Math.PI / 4));
-  const direction = Math.hypot(x, y) < 0.18 ? 'center' : directions[(step + 8) % 8];
-  if (direction === state.direction) return;
+  const angle = Math.atan2(y, x);
+  const step = Math.round(angle / (Math.PI / 4));
+  const radius = Math.hypot(x, y);
+  let direction =
+    radius < (state.direction === 'center' ? 0.2 : 0.12) ? 'center' : directions[(step + 8) % 8];
+  // The hidden fallback bitmap has a small hysteresis band at sector boundaries;
+  // the visible composite still interpolates continuously, without a dead-angle jump.
+  if (state.direction !== 'center' && direction !== 'center' && state.direction !== direction) {
+    const previousAngle = (directions.indexOf(state.direction) * Math.PI) / 4;
+    const distance = Math.abs(Math.atan2(Math.sin(angle - previousAngle), Math.cos(angle - previousAngle)));
+    if (distance < Math.PI / 8 + Math.PI / 24) direction = state.direction;
+  }
   state.direction = direction;
-  if (state.gazeActive && !state.action) showPetPackGaze();
+  if (state.gazeActive && !state.action) {
+    state.blend?.update(x, y);
+    showPetPackGaze();
+  }
 }
 
 function endPetPackGaze() {
   const state = petPackState;
   if (!state.gazeActive) return;
   state.gazeActive = false;
+  state.blend?.hide();
   state.direction = 'center';
   const mount = $('robot-avatar');
   if (mount) mount.style.transform = '';
@@ -119,7 +136,6 @@ function notePetPackPointer() {
   stopPetPackTimer();
   state.gazeActive = true;
   const generation = state.generation;
-  showPetPackGaze();
   state.timer = setTimeout(() => {
     if (state.generation !== generation) return;
     if (!petPackVisibleNow()) {
@@ -198,6 +214,7 @@ function greetPetPack() {
   );
   if (!actions.length) return false;
   state.gazeActive = false;
+  state.blend?.hide();
   state.direction = 'center';
   const mount = $('robot-avatar');
   if (mount) mount.style.transform = '';
@@ -224,6 +241,8 @@ function syncPetPack(pack, mood, visible) {
   if (changedPack || scopeChanged || motionChanged) {
     pausePetPack();
     if (changedPack) {
+      state.blend?.dispose();
+      state.blend = null;
       state.image = null;
       state.frame = '';
       state.actionCursor = 0;
@@ -242,7 +261,9 @@ function syncPetPack(pack, mood, visible) {
     const image = petPackPreview(pack);
     state.image = image;
     state.frame = image.src ? pack.preview : '';
-    mount.replaceChildren(image);
+    state.blend?.dispose();
+    state.blend = createPetGazeBlend(pack, image);
+    mount.replaceChildren(image, state.blend.canvas);
     mount.hidden = false;
     mount.style.transform = '';
     robot.style.transform = '';

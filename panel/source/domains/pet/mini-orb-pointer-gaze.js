@@ -16,6 +16,8 @@
     cx = 0,
     cy = 0,
     cp = 0,
+    gx = 0,
+    gy = 0,
     vx = 0,
     vy = 0,
     vp = 0,
@@ -36,6 +38,7 @@
     const gain = 0.45 + 0.8 * cp;
     if (selectedPetPack()) {
       const moving = petPackState.gazeActive && !motionMedia.matches;
+      if (moving) setPetPackGaze(gx, gy);
       setShift(
         avatar,
         moving ? cx * 1.4 * gain : 0,
@@ -100,7 +103,7 @@
     }
   };
   const zero = () => {
-    tx = ty = tp = cx = cy = cp = vx = vy = vp = sx = sy = 0;
+    tx = ty = tp = cx = cy = cp = gx = gy = vx = vy = vp = sx = sy = 0;
     apply();
   };
   const reset = () => {
@@ -128,14 +131,20 @@
     cx += vx;
     cy += vy;
     cp += vp;
+    // The gaze eases towards the pointer faster than the heavier body spring.
+    gx += (tx - gx) * 0.3;
+    gy += (ty - gy) * 0.3;
     if (
       Math.abs(tx - cx) + Math.abs(vx) < 0.004 &&
       Math.abs(ty - cy) + Math.abs(vy) < 0.004 &&
-      Math.abs(tp - cp) + Math.abs(vp) < 0.004
+      Math.abs(tp - cp) + Math.abs(vp) < 0.004 &&
+      (!selectedPetPack() || Math.abs(tx - gx) + Math.abs(ty - gy) < 0.004)
     ) {
       cx = tx;
       cy = ty;
       cp = tp;
+      gx = tx;
+      gy = ty;
       vx = vy = vp = 0;
       apply();
       return;
@@ -182,8 +191,7 @@
       tp = Math.pow(Math.max(0, 1 - dist / 190), 1.15);
       if (selectedPetPack()) {
         notePetPackPointer();
-        // Direction art changes first. The existing spring eases the body after it.
-        setPetPackGaze(dx, dy);
+        // Render the eased gaze inside the existing spring frame, not in the pointer event.
       }
       schedule();
     },

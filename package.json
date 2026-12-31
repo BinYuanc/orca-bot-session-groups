@@ -1,12 +1,12 @@
 {
   "name": "orca-bot-session-groups",
   "private": true,
-  "version": "0.3.8",
+  "version": "0.3.9",
   "scripts": {
     "build": "node tools/build-panel.cjs",
     "check:generated": "node tools/build-panel.cjs --check",
     "check:architecture": "node tools/check-architecture.cjs",
-    "test": "node --disable-warning=ExperimentalWarning --test src/status.test.ts src/worker.test.ts tests/bridge-server.test.ts tests/bridge-worker.test.ts tests/pixel-state.test.mjs tests/mcp-stdio.test.cjs tests/panel-build.test.cjs tests/architecture.test.cjs tests/pet-pack-build.test.cjs"
+    "test": "node --disable-warning=ExperimentalWarning --test src/status.test.ts src/worker.test.ts tests/bridge-server.test.ts tests/bridge-worker.test.ts tests/pixel-state.test.mjs tests/mcp-stdio.test.cjs tests/panel-build.test.cjs tests/architecture.test.cjs tests/pet-pack-build.test.cjs tests/pet-gaze-blend.test.cjs"
   },
   "devDependencies": {
     "acorn": "8.15.0",

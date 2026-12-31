@@ -6,6 +6,7 @@
   "domains/sky/meteor-lifecycle.js",
   "domains/app/header-scene-and-pet-presentation.js",
   "domains/foundation/pet-pack-catalog.js",
+  "domains/pet/pet-gaze-blend.js",
   "domains/pet/pet-pack-renderer.js",
   "domains/pet/avatar-selection-and-storage.js",
   "domains/pet/greeting-interaction.js",
