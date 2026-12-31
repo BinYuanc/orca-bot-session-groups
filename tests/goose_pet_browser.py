@@ -54,7 +54,7 @@ try:
         expect(page.locator(".waiting-row")).to_have_count(3)
         robot = page.locator("#pixel-robot")
         mount = page.locator("#robot-avatar")
-        image = mount.locator("img")
+        image = mount.locator(".pet-pack-frame, .user-icon img")
         role = page.get_by_role
 
         def menu(label):
@@ -125,26 +125,37 @@ try:
 
         r = robot.bounding_box()
         cx, cy = r["x"]+r["width"]/2, r["y"]+r["height"]/2
+        layer = mount.locator(".pet-pack-gaze-blend")
+        def gaze_frame(direction):
+            expect(layer).to_have_attribute("data-direction", direction)
+            expect(layer.locator(".pet-pack-gaze-image").first).to_have_attribute("src", FRAMES[PACK["gaze"][direction]])
+            page.wait_for_function("e=>e.complete&&e.naturalWidth===320&&e.naturalHeight===320", arg=layer.locator(".pet-pack-gaze-image").first.element_handle())
         page.mouse.move(cx+70,cy,steps=4)
-        frame(PACK["gaze"]["right"])
-        blend = mount.locator("canvas.pet-pack-gaze-blend")
-        expect(blend).to_have_count(1)
-        page.wait_for_function("e=>e.dataset.active==='true'", arg=blend.element_handle())
-        # Intermediate angles must visibly mix adjacent gaze frames rather than jump between whole bitmaps.
-        page.mouse.move(cx+70,cy+29,steps=8)
-        page.wait_for_function("e=>Number(e.dataset.mixCount)>=2&&e.dataset.active==='true'", arg=blend.element_handle())
-        page.wait_for_function("e=>Number(getComputedStyle(e).opacity)>0.85", arg=blend.element_handle())
-        mix = blend.evaluate("e=>({count:Number(e.dataset.mixCount),alpha:[...e.getContext('2d').getImageData(0,0,e.width,e.height).data].filter((v,i)=>i%4===3&&v>0).length})")
-        assert mix["count"]>=2 and mix["alpha"]>100, mix
-        receipt["continuousGazeMix"] = mix
-        page.mouse.move(cx+70,cy,steps=4)
-        frame(PACK["gaze"]["right"])
+        gaze_frame("right")
         first = mount.evaluate("(e)=>getComputedStyle(e).transform")
-        page.wait_for_timeout(160)
+        page.wait_for_timeout(140)
+        expect(layer.locator("img")).to_have_count(1)
+        expect(layer).to_have_attribute("data-fading","false")
+        assert layer.locator("img").evaluate("e=>getComputedStyle(e).opacity") == "1"
+        assert image.evaluate("e=>getComputedStyle(e).visibility") == "hidden"
+        assert mount.locator("canvas").count() == 0
         second = mount.evaluate("(e)=>getComputedStyle(e).transform")
         assert first != "none" or second != "none", (first, second)
+        # Track real transient frames with a DOM observer; stable directions must not remain blurred.
+        page.evaluate("""() => {window.fadeTrace=[];const e=document.querySelector('.pet-pack-gaze-blend');
+          window.fadeObserver=new MutationObserver(()=>{window.fadeTrace.push({t:performance.now(),fade:e.dataset.fading,n:e.querySelectorAll('img').length,frame:e.dataset.frame})});
+          window.fadeObserver.observe(e,{childList:true,attributes:true,subtree:true});}""")
+        page.mouse.move(cx+60,cy+50,steps=8)
+        gaze_frame("downRight")
+        expect(layer).to_have_attribute("data-fading","false")
+        expect(layer.locator("img")).to_have_count(1)
+        trace=page.evaluate("()=>{window.fadeObserver.disconnect();return window.fadeTrace}")
+        assert max(x["n"] for x in trace)<=2, trace
+        assert any(x["fade"]=="true" and x["n"]==2 for x in trace), trace
+        assert trace[-1]["fade"]=="false" and trace[-1]["n"]==1, trace
+        receipt["sharpGaze"]={"stableOriginal320":True,"canvasCount":0,"maxLayerImages":max(x["n"] for x in trace),"fadeObserved":True,"settledSingleImage":True}
         page.mouse.move(max(1,cx-45),cy,steps=4)
-        frame(PACK["gaze"]["left"])
+        gaze_frame("left")
         expect(robot).to_have_attribute("data-mood","waiting")
         page.screenshot(path=str(OUTPUT.parent / "goose-pet-gaze.png"))
         third = mount.evaluate("(e)=>getComputedStyle(e).transform")
@@ -153,7 +164,8 @@ try:
         frame(PACK["animations"]["waiting"]["frames"][0])
         page.wait_for_function("getComputedStyle(document.getElementById('robot-avatar')).transform==='none'")
         page.wait_for_function("petPackState.timer===null&&!petPackState.playing&&!petPackState.gazeActive")
-        expect(blend).to_have_attribute("data-active", "false")
+        expect(layer).to_have_attribute("data-active", "false")
+        expect(layer.locator("img")).to_have_count(0)
         receipt["direction"] = {"right":first, "settled":second, "left":third, "stopped":True}
 
         actions = []

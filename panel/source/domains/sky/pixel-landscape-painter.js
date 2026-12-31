@@ -5,9 +5,6 @@ let bannerStyle = (() => {
       return 'pixel';
     }
   })(),
-  skyRaf = 0,
-  skyStars = [],
-  skyTower = { x: 198, y: 28 },
   skyRenderedKey = '';
 function paintPixelSky(mode, canvas = $('pixel-sky-canvas')) {
   if (!canvas) return;
@@ -226,8 +223,6 @@ function paintPixelSky(mode, canvas = $('pixel-sky-canvas')) {
   px(199, 43, '#ffbc83', 2, 2);
   px(0, H - 2, bgHex, W, 3);
   if (canvas.id === 'pixel-sky-canvas') {
-    skyStars = localStars;
-    skyTower = { x: 196, y: 30 };
     skyRenderedKey = mode + '|' + bgHex;
   }
 }

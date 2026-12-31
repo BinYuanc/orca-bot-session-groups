@@ -104,6 +104,13 @@
   overflow: visible;
   transition: transform 160ms ease-out;
 }
+.pixel-robot[data-pet-pack] .robot-avatar[data-gaze-moving='true'],
+.pixel-banner[data-active='false'] .pixel-robot[data-pet-pack] .robot-avatar,
+:root[data-navigating='true'] .pixel-robot[data-pet-pack] .robot-avatar,
+:root[data-secondary='true'] .pixel-robot[data-pet-pack] .robot-avatar,
+:root[data-window-active='false'] .pixel-robot[data-pet-pack] .robot-avatar {
+  transition: none;
+}
 @media (prefers-reduced-motion: reduce) {
   .pixel-robot[data-pet-pack] .robot-avatar {
     transition: none;
@@ -156,34 +163,35 @@
   overflow-wrap: anywhere;
 }
 
-/* One gaze composite overlays the original static frame; both share the same anchor. */
-.pixel-robot[data-pet-pack] .pet-pack-frame {
-  transition: opacity 120ms ease-out;
-}
-.pixel-robot[data-pet-pack] .pet-pack-frame.pet-pack-blend-hidden {
-  opacity: 0;
+/* Decoded original art stays sharp; only a previous frame may briefly overlap. */
+.pixel-robot[data-pet-pack] .pet-pack-frame.pet-pack-gaze-hidden {
+  visibility: hidden;
 }
 .pet-pack-gaze-blend {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 120ms ease-out;
+  display: none;
 }
 .pet-pack-gaze-blend[data-active='true'] {
-  opacity: 1;
+  display: block;
+}
+.pet-pack-gaze-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: auto;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .pixel-robot[data-pet-pack] .pet-pack-frame,
   .pet-pack-gaze-blend {
-    transition: none;
+    display: none !important;
   }
-  .pet-pack-gaze-blend {
-    opacity: 0 !important;
-  }
-  .pixel-robot[data-pet-pack] .pet-pack-frame {
-    opacity: 1 !important;
+  .pixel-robot[data-pet-pack] .pet-pack-frame.pet-pack-gaze-hidden {
+    visibility: visible !important;
   }
 }

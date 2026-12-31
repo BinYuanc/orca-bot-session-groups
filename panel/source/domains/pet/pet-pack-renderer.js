@@ -57,6 +57,15 @@ function stopPetPackTimer() {
   state.playing = false;
 }
 
+function resetPetPackBody() {
+  releasePetGazeSpring();
+  const mount = $('robot-avatar');
+  if (mount) {
+    delete mount.dataset.gazeMoving;
+    mount.style.transform = '';
+  }
+}
+
 function pausePetPack() {
   stopPetPackTimer();
   petPackState.visible = false;
@@ -64,8 +73,7 @@ function pausePetPack() {
   petPackState.direction = 'center';
   petPackState.gazeActive = false;
   petPackState.blend?.hide();
-  const mount = $('robot-avatar');
-  if (petPackState.pack && mount) mount.style.transform = '';
+  resetPetPackBody();
 }
 
 function clearPetPack() {
@@ -95,17 +103,16 @@ function showPetPackGaze() {
   if (pack) showPetPackFrame(pack.gaze?.[reduced ? 'center' : direction] || pack.preview);
 }
 
-function setPetPackGaze(x, y) {
+function setPetPackGaze(x, y, now = performance.now()) {
   const state = petPackState;
-  if (!petPackVisibleNow() || state.reduced || !state.gazeActive) return;
+  if (!petPackVisibleNow() || state.reduced || !state.gazeActive) return false;
   const directions = ['right', 'downRight', 'down', 'downLeft', 'left', 'upLeft', 'up', 'upRight'];
   const angle = Math.atan2(y, x);
   const step = Math.round(angle / (Math.PI / 4));
   const radius = Math.hypot(x, y);
   let direction =
     radius < (state.direction === 'center' ? 0.2 : 0.12) ? 'center' : directions[(step + 8) % 8];
-  // The hidden fallback bitmap has a small hysteresis band at sector boundaries;
-  // the visible composite still interpolates continuously, without a dead-angle jump.
+  // A small hysteresis band at sector boundaries avoids chatter and excess swaps.
   if (state.direction !== 'center' && direction !== 'center' && state.direction !== direction) {
     const previousAngle = (directions.indexOf(state.direction) * Math.PI) / 4;
     const distance = Math.abs(Math.atan2(Math.sin(angle - previousAngle), Math.cos(angle - previousAngle)));
@@ -113,9 +120,9 @@ function setPetPackGaze(x, y) {
   }
   state.direction = direction;
   if (state.gazeActive && !state.action) {
-    state.blend?.update(x, y);
-    showPetPackGaze();
+    return state.blend?.update(direction, now) || false;
   }
+  return false;
 }
 
 function endPetPackGaze() {
@@ -124,8 +131,7 @@ function endPetPackGaze() {
   state.gazeActive = false;
   state.blend?.hide();
   state.direction = 'center';
-  const mount = $('robot-avatar');
-  if (mount) mount.style.transform = '';
+  resetPetPackBody();
   stopPetPackTimer();
   playPetPackMood();
 }
@@ -216,8 +222,7 @@ function greetPetPack() {
   state.gazeActive = false;
   state.blend?.hide();
   state.direction = 'center';
-  const mount = $('robot-avatar');
-  if (mount) mount.style.transform = '';
+  resetPetPackBody();
   const action = actions[state.actionCursor++ % actions.length];
   state.action = action;
   if (!playPetPackAnimation(action, true)) {
@@ -263,7 +268,7 @@ function syncPetPack(pack, mood, visible) {
     state.frame = image.src ? pack.preview : '';
     state.blend?.dispose();
     state.blend = createPetGazeBlend(pack, image);
-    mount.replaceChildren(image, state.blend.canvas);
+    mount.replaceChildren(image, state.blend.layer);
     mount.hidden = false;
     mount.style.transform = '';
     robot.style.transform = '';

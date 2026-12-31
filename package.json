@@ -1,7 +1,7 @@
 {
   "name": "orca-bot-session-groups",
   "private": true,
-  "version": "0.3.9",
+  "version": "0.3.10",
   "scripts": {
     "build": "node tools/build-panel.cjs",
     "check:generated": "node tools/build-panel.cjs --check",

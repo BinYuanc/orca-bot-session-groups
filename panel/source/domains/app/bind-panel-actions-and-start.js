@@ -17,10 +17,6 @@ $('pixel-robot').onclick = greetRobot;
 syncTheme();
 renderDecor();
 syncBannerStyle();
-document.addEventListener('visibilitychange', () => {
-  if (document.hidden) stopSkyFx();
-  else startSkyFx();
-});
 $('bento-toggle').onclick = () => {
   if (!busy) toggleBento();
 };

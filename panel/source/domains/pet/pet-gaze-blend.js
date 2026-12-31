@@ -1,99 +1,123 @@
-// Continuous angular/radial interpolation between adjacent artwork directions.
-// The existing pointer spring supplies x/y; no new animation loop or interval.
-function petGazeWeights(x, y) {
-  const directions = ['right', 'downRight', 'down', 'downLeft', 'left', 'upLeft', 'up', 'upRight'];
-  const magnitude = Math.hypot(x, y);
-  if (magnitude < 0.08) return [{ direction: 'center', weight: 1 }];
-  const strength = Math.min(1, Math.max(0, (magnitude - 0.08) / 0.82));
-  const turn = strength * strength * (3 - 2 * strength);
-  const sector = (Math.atan2(y, x) / (Math.PI / 4) + 8) % 8;
-  const a = Math.floor(sector);
-  const f = sector - a;
-  const ease = f * f * (3 - 2 * f);
-  return [
-    { direction: 'center', weight: 1 - turn },
-    { direction: directions[a], weight: turn * (1 - ease) },
-    { direction: directions[(a + 1) % 8], weight: turn * ease },
-  ].filter((entry) => entry.weight > 0.001);
-}
+// Short directional transitions use decoded original images, not a resampled
+// canvas. The stable view is exactly one image. The pointer spring owns the RAF.
+const petGazeFadeMs = 84;
+let schedulePetGazeFrame = () => {};
+let releasePetGazeSpring = () => {};
 
 function createPetGazeBlend(pack, fallback) {
-  const canvas = tag('canvas', 'pet-pack-gaze-blend');
-  canvas.setAttribute('aria-hidden', 'true');
-  // The mascot is about 36px; a fixed 128px surface keeps interpolation inexpensive.
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const layer = tag('span', 'pet-pack-gaze-blend');
+  layer.setAttribute('aria-hidden', 'true');
   const frames = new Map();
   let active = false,
     disposed = false,
-    lastPoint = null,
-    lastMix = '';
-  function draw() {
-    if (!ctx || !active || disposed || !lastPoint || !canvas.isConnected || document.hidden) return;
-    const weights = new Map();
-    for (const { direction, weight } of petGazeWeights(...lastPoint)) {
-      const id = pack.gaze[direction];
-      weights.set(id, (weights.get(id) || 0) + weight);
+    requestedFrame = '',
+    current = null,
+    outgoing = null,
+    fadeStarted = 0,
+    lastSwitch = -Infinity;
+
+  function clearOutgoing() {
+    if (outgoing) {
+      outgoing.style.opacity = '';
+      outgoing.remove();
+      outgoing = null;
     }
-    // Keep the previous canvas until all contributing images have decoded: never flash a blank frame.
-    if ([...weights.keys()].some((id) => !frames.get(id)?.ready)) return;
-    const mixKey = [...weights].map(([id, w]) => `${id}:${w.toFixed(3)}`).join('|');
-    if (lastMix !== mixKey || canvas.dataset.active !== 'true') {
-      lastMix = mixKey;
-      ctx.globalCompositeOperation = 'source-over';
-      ctx.globalAlpha = 1;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      // Add premultiplied pixels in proportion; unlike source-over this preserves alpha at equal silhouettes.
-      ctx.globalCompositeOperation = 'lighter';
-      const total = [...weights.values()].reduce((sum, weight) => sum + weight, 0);
-      for (const [id, weight] of weights) {
-        ctx.globalAlpha = weight / total;
-        ctx.drawImage(frames.get(id).image, 0, 0, canvas.width, canvas.height);
-      }
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = 'source-over';
-      canvas.dataset.mixCount = String(weights.size);
-    }
-    canvas.dataset.active = 'true';
-    fallback.classList.add('pet-pack-blend-hidden');
+    layer.dataset.fading = 'false';
   }
+
+  function advanceFade(now) {
+    if (!outgoing) return false;
+    const progress = Math.max(0, (now - fadeStarted) / petGazeFadeMs);
+    if (progress >= 1) {
+      clearOutgoing();
+      return false;
+    }
+    // Keep the new original fully opaque. A faint old edge is only transient.
+    outgoing.style.opacity = String(0.36 * (1 - progress));
+    return true;
+  }
+
+  function update(direction, now = performance.now()) {
+    if (disposed || !layer.isConnected || document.hidden) return false;
+    active = true;
+    requestedFrame = pack.gaze[direction];
+    const target = frames.get(requestedFrame);
+    const wasFading = advanceFade(now);
+    if (!target?.ready) return wasFading;
+    if (current === target.image) {
+      if (layer.dataset.direction !== direction) layer.dataset.direction = direction;
+      return wasFading;
+    }
+    const previous = current;
+    const canFade = !!previous && !wasFading && now - lastSwitch >= petGazeFadeMs;
+    clearOutgoing();
+    current = target.image;
+    current.style.opacity = '';
+    // At most one previous original. Rapid retargeting skips the fade rather than
+    // keeping multiple silhouettes visible across a continuous cursor sweep.
+    if (canFade) {
+      outgoing = previous;
+      fadeStarted = now;
+      outgoing.style.opacity = '0.36';
+      layer.replaceChildren(current, outgoing);
+      layer.dataset.fading = 'true';
+    } else {
+      layer.replaceChildren(current);
+    }
+    lastSwitch = now;
+    layer.dataset.active = 'true';
+    layer.dataset.frame = requestedFrame;
+    layer.dataset.direction = direction;
+    fallback.classList.add('pet-pack-gaze-hidden');
+    return !!outgoing;
+  }
+
   for (const id of new Set(Object.values(pack.gaze))) {
     const image = new Image();
+    image.className = 'pet-pack-gaze-image';
+    image.alt = '';
+    image.draggable = false;
     image.decoding = 'async';
     const entry = { image, ready: false };
     frames.set(id, entry);
-    image.onload = () => {
+    const ready = () => {
+      if (disposed || entry.ready || !image.naturalWidth) return;
       entry.ready = true;
-      draw();
+      if (active && requestedFrame === id && !document.hidden) schedulePetGazeFrame();
     };
-    image.onerror = () => {
-      entry.ready = false;
-    };
-    image.src = packFrameSource(pack, id);
-    if (image.complete && image.naturalWidth) entry.ready = true;
+    const source = packFrameSource(pack, id);
+    if (!source) continue;
+    if (typeof image.decode === 'function') {
+      image.src = source;
+      image.decode().then(ready, ready);
+    } else {
+      image.onload = ready;
+      image.src = source;
+      if (image.complete) ready();
+    }
   }
+
   return {
-    canvas,
-    update(x, y) {
-      if (disposed) return;
-      active = true;
-      lastPoint = [x, y];
-      draw();
-    },
+    layer,
+    update,
     hide() {
       active = false;
-      lastPoint = null;
-      canvas.dataset.active = 'false';
-      fallback.classList.remove('pet-pack-blend-hidden');
+      requestedFrame = '';
+      current = null;
+      lastSwitch = -Infinity;
+      clearOutgoing();
+      layer.replaceChildren();
+      layer.dataset.active = 'false';
+      delete layer.dataset.frame;
+      delete layer.dataset.direction;
+      fallback.classList.remove('pet-pack-gaze-hidden');
     },
     dispose() {
       this.hide();
       disposed = true;
-      for (const { image } of frames.values()) {
-        image.onload = image.onerror = null;
-      }
+      for (const { image } of frames.values()) image.onload = null;
       frames.clear();
-      canvas.remove();
+      layer.remove();
     },
   };
 }

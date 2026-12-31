@@ -116,3 +116,47 @@
 :root.light .pixel-banner[data-banner-style='pixel'][data-scene='dusk'] .tabs .tab[aria-selected='true'] {
   color: #fff;
 }
+
+/* The two-pixel tower beacon is a compositor opacity effect, not a perpetual JS canvas loop. */
+.pixel-sky-beacon {
+  display: none;
+  position: absolute;
+  pointer-events: none;
+  z-index: -2;
+  left: 81.666667%;
+  top: 53.571429%;
+  width: 0.416667%;
+  height: 3.571429%;
+  background: #ff9172;
+  opacity: 0.72;
+}
+#pixel-header[data-scene='day'] .pixel-sky-beacon {
+  background: #ff7056;
+}
+#pixel-header[data-scene='dusk'] .pixel-sky-beacon {
+  background: #ffdd85;
+}
+#pixel-header[data-active='true'][data-banner-style='pixel'] .pixel-sky-beacon {
+  display: block;
+  animation: pixel-sky-beacon-breath 4.3s ease-in-out infinite;
+}
+:root[data-secondary='true'] .pixel-sky-beacon,
+:root[data-window-active='false'] .pixel-sky-beacon {
+  display: none !important;
+  animation: none !important;
+}
+@keyframes pixel-sky-beacon-breath {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-sky-beacon {
+    animation: none !important;
+    opacity: 0.72;
+  }
+}

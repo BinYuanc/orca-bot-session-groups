@@ -28,17 +28,26 @@
     if (!el) return;
     if (isSvg)
       el.setAttribute('transform', x || y ? 'translate(' + x.toFixed(3) + ' ' + y.toFixed(3) + ')' : '');
-    else
-      el.style.transform =
+    else {
+      const transform =
         x || y
           ? 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotate(' + rot.toFixed(2) + 'deg)'
           : '';
+      if (el.style.transform !== transform) el.style.transform = transform;
+    }
   };
-  const apply = () => {
+  const apply = (now = performance.now()) => {
     const gain = 0.45 + 0.8 * cp;
     if (selectedPetPack()) {
-      const moving = petPackState.gazeActive && !motionMedia.matches;
-      if (moving) setPetPackGaze(gx, gy);
+      const moving = petPackState.gazeActive && !motionMedia.matches && petPackVisibleNow();
+      const fading = moving && setPetPackGaze(gx, gy, now);
+      if (avatar) {
+        if (moving) {
+          if (avatar.dataset.gazeMoving !== 'true') avatar.dataset.gazeMoving = 'true';
+        } else {
+          delete avatar.dataset.gazeMoving;
+        }
+      }
       setShift(
         avatar,
         moving ? cx * 1.4 * gain : 0,
@@ -48,7 +57,7 @@
       );
       sx = sy = 0;
       robot.style.transform = '';
-      return;
+      return fading;
     }
     // Curved spherical arc: gentle downward tuck on extreme left/right gaze
     const arcY = cx * cx * 0.38 * gain;
@@ -95,6 +104,7 @@
       sy = 0;
       robot.style.transform = '';
     }
+    return false;
   };
   const stop = () => {
     if (raf) {
@@ -102,12 +112,20 @@
       raf = 0;
     }
   };
+  releasePetGazeSpring = () => {
+    stop();
+    tx = ty = tp = cx = cy = cp = gx = gy = vx = vy = vp = sx = sy = 0;
+  };
   const zero = () => {
     tx = ty = tp = cx = cy = cp = gx = gy = vx = vy = vp = sx = sy = 0;
     apply();
   };
   const reset = () => {
     endPetPackGaze();
+    if (selectedPetPack()) {
+      releasePetGazeSpring();
+      return;
+    }
     tx = 0;
     ty = 0;
     tp = 0;
@@ -118,7 +136,7 @@
     }
     schedule();
   };
-  const tick = () => {
+  const tick = (now) => {
     raf = 0;
     if (motionMedia.matches || document.hidden) {
       zero();
@@ -146,15 +164,16 @@
       gx = tx;
       gy = ty;
       vx = vy = vp = 0;
-      apply();
+      if (apply(now)) schedule();
       return;
     }
-    apply();
+    apply(now);
     schedule();
   };
   const schedule = () => {
     if (!raf && !motionMedia.matches && !document.hidden) raf = requestAnimationFrame(tick);
   };
+  schedulePetGazeFrame = schedule;
   document.addEventListener(
     'pointermove',
     (e) => {
@@ -191,7 +210,8 @@
       tp = Math.pow(Math.max(0, 1 - dist / 190), 1.15);
       if (selectedPetPack()) {
         notePetPackPointer();
-        // Render the eased gaze inside the existing spring frame, not in the pointer event.
+        // Sleeping/click-action pets do not run an invisible spring.
+        if (!petPackState.gazeActive) return;
       }
       schedule();
     },
