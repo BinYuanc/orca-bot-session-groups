@@ -23,3 +23,45 @@ test('gray preset persists as ordinary group color and round-trips old format',a
 test('exact drag reorder one atomic write; strict visible scope, hidden and other groups preserved, stale/foreign/home/auto rejected',async()=>{const f=scenario(),a=makeApi(f.storage,f.run);await a.bots();let v=await a.view({bot:'A'});await a.view({bot:'B'});let s=await a.change({bot:'A',rev:v.state.rev,op:'create',name:'One'});s=await a.change({bot:'A',rev:s.rev,op:'create',name:'Two'});const g=s.groups[0].id,h=s.groups[1].id;s=await a.change({bot:'A',rev:s.rev,op:'batchMove',group:g,chats:['d','w','i']});s=await a.change({bot:'A',rev:s.rev,op:'batchMove',group:h,chats:['u','wait']});s=await a.change({bot:'A',rev:s.rev,op:'hide',chat:'i'});await a.saveSettings({preferences:{...v.prefs,chatSort:'manual'},basePreferences:v.prefs});const old=structuredClone(f.data),r=s.rev;for(const ids of [[g,g],[g,'bad'],[h],[g,h,'bad']])await assert.rejects(a.change({bot:'A',rev:r,op:'reorderGroupsExact',group:null,groups:ids}));for(const ids of [['d','d'],['d','u'],['d','home'],['d','w','i'],['w']])await assert.rejects(a.change({bot:'A',rev:r,op:'reorderChatsExact',group:g,chats:ids}));await assert.rejects(a.change({bot:'B',rev:0,op:'reorderChatsExact',group:g,chats:['d','w']}));await assert.rejects(a.change({bot:'A',rev:r-1,op:'reorderGroupsExact',group:null,groups:[h,g]}));assert.deepEqual(f.data,old);s=await a.change({bot:'A',rev:r,op:'reorderGroupsExact',group:null,groups:[h,g]});assert.equal(s.rev,r+1);assert.deepEqual(s.groups.map(g=>g.id),[h,g]);const previous=s.rev,other=s.order.filter(x=>!['d','w'].includes(x));s=await a.change({bot:'A',rev:previous,op:'reorderChatsExact',group:g,chats:['w','d']});assert.equal(s.rev,previous+1);assert.deepEqual(s.order.filter(x=>['w','d'].includes(x)),['w','d']);assert.deepEqual(s.order.filter(x=>!['w','d'].includes(x)),other);assert.deepEqual(s.hidden,['i']);assert.deepEqual(s.links.filter(l=>l.group===h).map(l=>l.chat),['u','wait']);const b=makeApi(f.storage,f.run);await b.bots();const restarted=await b.view({bot:'A'});assert.deepEqual(restarted.state.groups.map(g=>g.id),[h,g]);assert.deepEqual(restarted.state.order.filter(x=>['w','d'].includes(x)),['w','d']);const prefs=await b.settings();await b.saveSettings({preferences:{...prefs,chatSort:'recent',groupSort:'recent'},basePreferences:prefs});await assert.rejects(b.change({bot:'A',rev:restarted.state.rev,op:'reorderChatsExact',group:g,chats:['d','w']}));await assert.rejects(b.change({bot:'A',rev:restarted.state.rev,op:'reorderGroupsExact',group:null,groups:[g,h]}))})
 
 test('about text persists, accepts Unicode 1-18 only, rejects invalid no write, legacy import preserves custom text',async()=>{const f=scenario(),a=makeApi(f.storage,f.run);await a.bots();const p=await a.settings();assert.equal(p.aboutText,'会话分组');let q=await a.saveSettings({preferences:{...p,aboutText:'物流 助手🚀'},basePreferences:p});assert.equal(q.aboutText,'物流 助手🚀');const old=structuredClone(f.data);for(const value of ['', '   ', 'a'.repeat(19),'a\n',42,{}]){await assert.rejects(a.saveSettings({preferences:{...q,aboutText:value},basePreferences:q}));assert.deepEqual(f.data,old)}const b=makeApi(f.storage,f.run);await b.bots();assert.equal((await b.settings()).aboutText,'物流 助手🚀');const c=await b.exportConfig();assert.equal(c.preferences.aboutText,'物流 助手🚀');delete c.preferences.aboutText;const pre=await b.previewImport({text:JSON.stringify(c)});await b.applyImport({token:pre.token});assert.equal((await b.settings()).aboutText,'物流 助手🚀')})
+
+// Stable presentation episodes are independent of snapshot-bound dismissal tokens.
+test('relay episode changes only for confirmed new evidence or a confirmed ended cycle, never from repeated or failed refresh', async () => {
+  const f = scenario(); let now = Date.now(), fail = false, waiting = false, ids = ['item-a'];
+  const originalNow = Date.now;
+  const run = async (a: string[]) => {
+    if (a[1] === 'list' && a[0] === 'bot') return { bots: [{id:'A',name:'alpha'}] };
+    if (a[1] === 'chats') return { chats: [{id:'x',title:'Synthetic relay'}] };
+    if (a[0] === 'agent') { if(fail) throw Error('offline'); return {agents:[{kind:'chat',orcaSessionId:'x',state:waiting?'waiting':'done',mainAgentState:waiting?'waiting':'done',updatedAt:now}],truncated:false}; }
+    if (a[1] === 'item') { if(fail) throw Error('offline'); return {botId:'A',items:ids.map(uid=>({uid,status:'needs_you',chat:{id:'x'},closedAt:null,snoozedUntil:null})),counts:{needs_you:ids.length}}; }
+    throw Error('unexpected fixture request');
+  };
+  try {
+    Date.now = () => now; const a=makeApi(f.storage,run);
+    const read=async(fresh=true)=>{if(fresh)now+=3000;const s=await a.status({force:true});return s.bots[0].chats[0]};
+    const first=await read();assert.equal(first.state,'needs');assert.ok(first.waitEpisode);assert.equal((await read(false)).waitEpisode,first.waitEpisode);const repeated=await read();assert.equal(repeated.waitEpisode,first.waitEpisode);assert.notEqual(repeated.dismissToken,first.dismissToken);
+    ids.push('item-b');const second=await read();assert.notEqual(second.waitEpisode,first.waitEpisode);ids=['item-b'];assert.equal((await read()).waitEpisode,second.waitEpisode);
+    fail=true;assert.equal((await read()).waitEpisode,null);fail=false;assert.equal((await read()).waitEpisode,second.waitEpisode);
+    ids=[];assert.equal((await read()).waitEpisode,null);ids=['item-b'];const next=await read();assert.notEqual(next.waitEpisode,second.waitEpisode);
+    waiting=true;const agent=await read();assert.notEqual(agent.waitEpisode,next.waitEpisode);assert.equal((await read()).waitEpisode,agent.waitEpisode);
+  } finally {Date.now=originalNow}
+});
+
+// Hot burst coalesces decoration but never caches configuration after a completed write.
+test('8 concurrent hot status reads share one decoration and reflect subsequent completed writes',async()=>{
+ const f=scenario();let gets=0;const storage={...f.storage,get:async(k:string)=>{gets++;return f.storage.get(k)}};
+ const a=makeApi(storage,f.run);await a.bots();let v=await a.view({bot:'A'});await a.status();
+ const calls=f.calls.length;gets=0;await a.status();const one=gets;gets=0;
+ const list=await Promise.all(Array.from({length:8},()=>a.status()));assert.ok(one>0);assert.equal(gets,one);assert.equal(f.calls.length,calls);assert.ok(list.every(x=>x===list[0]));
+ const hidden=await a.change({bot:'A',rev:v.state.rev,op:'hide',chat:'w'});assert.ok(hidden.hidden.includes('w'));
+ const latest=await a.status();assert.equal(latest.bots.find(b=>b.bot==='A').chats.find(c=>c.id==='w').hidden,true);
+ const slot=await a.listSlots();await a.assignSlot({rev:slot.rev,slot:1,bot:'A',chat:'w'});assert.equal((await a.status()).bots.find(b=>b.bot==='A').chats.find(c=>c.id==='w').slot,1);
+ const wait=(await a.status()).bots.find(b=>b.bot==='A').chats.find(c=>c.id==='d');await a.dismissReminder({bot:'A',chat:'d',token:wait.dismissToken});assert.equal((await a.status()).bots.find(b=>b.bot==='A').chats.find(c=>c.id==='d').dismissed,true);
+});
+
+// A queued write forms a barrier between otherwise coalescible read bursts.
+test('hot reads do not leapfrog an already enqueued write',async()=>{
+ const f=scenario(),a=makeApi(f.storage,f.run);await a.bots();const v=await a.view({bot:'A'});await a.status();
+ const before=a.status(),write=a.change({bot:'A',rev:v.state.rev,op:'hide',chat:'w'}),after=a.status();
+ const [left, ,right]=await Promise.all([before,write,after]);
+ const hidden=(s:any)=>s.bots.find(b=>b.bot==='A').chats.find(c=>c.id==='w').hidden;assert.equal(hidden(left),false);assert.equal(hidden(right),true);
+});

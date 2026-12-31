@@ -61,6 +61,7 @@ list.addEventListener(
   'scroll',
   () => {
     list.dataset.pinnedStuck = String(list.scrollTop > 2);
+    scheduleVirtualSessionWindows();
     if (
       restoring ||
       sortDrag ||
@@ -87,7 +88,7 @@ async function restoreAnchor(bot, ticket) {
     if (ticket !== serial || current !== bot) return;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (ticket !== serial) return;
-    const row = a && [...document.querySelectorAll('.row[data-chat]')].find((e) => e.dataset.chat === a.chat);
+    const row = a && locateSessionRow(a.chat, a.offset);
     list.scrollTop = row
       ? list.scrollTop + row.getBoundingClientRect().top - list.getBoundingClientRect().top - a.offset
       : 0;

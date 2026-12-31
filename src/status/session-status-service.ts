@@ -6,10 +6,36 @@ import type { SessionDirectory } from '../orca-client/local-session-directory.ts
 import { collectStatus } from './collect-session-status.ts'
 
 export function createSessionStatusService(store: PluginStateStore, directory: SessionDirectory) {
-  const { serialize, root, getState, storage } = store
+  const { serialize, root, getState, storage, getQueueVersion } = store
   const { run } = directory
   let statusFlight: Promise<any> | null = null,
+    hotFlight: Promise<any> | null = null,
+    hotBarrier = -1,
     lastStatus: any = null
+  // Opaque presentation-only waiting episode; never used as an authorization token.
+  // Positive new evidence advances it; unknown/partial coverage cannot end it.
+  type WaitEpisode = { id: string; ids: Set<string>; agent: boolean; active: boolean; cycle: number }
+  const episodes = new Map<string, WaitEpisode>()
+  const episodeId = (b: Obj, c: Obj, cycle: number) =>
+    createHash('sha256').update(JSON.stringify(['relay', b.bot, c.id, [...c.needsIds].sort(), c.waiting, cycle])).digest('hex').slice(0,24)
+  const retainEpisode = (b: Obj, c: Obj, reconcile: boolean) => {
+    const key = JSON.stringify([b.bot, c.id]), prior = episodes.get(key)
+    if (!reconcile) return c.state === 'needs' ? prior?.id ?? episodeId(b,c,0) : null
+    if (c.state === 'needs') {
+      const cycle = prior ? prior.cycle + (prior.active ? 0 : 1) : 0
+      const ids = new Set<string>(c.itemComplete ? [...(prior?.ids ?? [])].filter(id => c.observedIds.includes(id)) : prior?.ids ?? [])
+      const newEvidence = !prior?.active || c.needsIds.some((id:string) => !prior.ids.has(id)) || (c.waiting && !prior.agent)
+      for (const id of c.needsIds) ids.add(id)
+      const next = { id: newEvidence ? episodeId(b,c,cycle) : prior!.id, ids, agent: c.agentObserved ? Boolean(c.waiting) : Boolean(c.waiting || prior?.agent), active: true, cycle }
+      if (!prior && episodes.size >= 15000) { const oldest = episodes.keys().next().value; if (oldest !== undefined) episodes.delete(oldest) }
+      episodes.set(key,next)
+      return next.id
+    }
+    if (prior?.active && c.itemComplete && ![...prior.ids].some(id => c.observedIds.includes(id)) && (!prior.agent || c.agentObserved && !c.waiting)) {
+      episodes.set(key,{...prior,ids:new Set(),agent:false,active:false})
+    }
+    return null
+  }
   const DISMISS = 'local.groups.dismiss.v1'
   type Dismiss = { bot: string; chat: string; ids: string[]; agent: boolean; nonce?: string }
   const dismissKey = (bot: string, chat: string) => JSON.stringify([bot, chat])
@@ -87,6 +113,7 @@ export function createSessionStatusService(store: PluginStateStore, directory: S
               ? restoreToken(snap, b, c, rec!)
               : token(snap, b, c)
             : null
+        c.waitEpisode = retainEpisode(b, c, reconcile)
         delete c.needsIds
         delete c.observedIds
         delete c.agentObserved
@@ -100,8 +127,19 @@ export function createSessionStatusService(store: PluginStateStore, directory: S
     getLastStatus: () => lastStatus,
     async status(p: Obj = {}) {
       if (statusFlight) return statusFlight
-      if (lastStatus && Date.now() - lastStatus.at < (p.force ? 2500 : 10000))
-        return serialize(() => decorate(lastStatus))
+      if (lastStatus && Date.now() - lastStatus.at < (p.force ? 2500 : 10000)) {
+        // Share overlapping hot reads, but never keep a decorated result beyond this flight.
+        // A read after any completed serialized mutation must recalculate hidden/slots/dismissals.
+        if (!hotFlight || hotBarrier !== getQueueVersion()) {
+          const snap = lastStatus
+          const promise = serialize(() => decorate(snap)).finally(() => {
+            if (hotFlight === promise) hotFlight = null
+          })
+          hotFlight = promise
+          hotBarrier = getQueueVersion()
+        }
+        return hotFlight
+      }
       statusFlight = (async () => {
         try {
           const list = await directory.refreshBots(),

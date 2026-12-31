@@ -33,7 +33,13 @@ export default function activate(orca: OrcaWorkerApi) {
     'clearSlot',
     'openTarget',
     'openSlot',
-    'takeJump'
+    'takeJump',
+    'petWorkshopList',
+    'petWorkshopGet',
+    'petWorkshopPreviewImport',
+    'petWorkshopApplyImport',
+    'petWorkshopRemove',
+    'petWorkshopExport'
   ] as const)
     orca.panels.handle('groups.' + n, (p) => (a[n] as any)(p))
   if (orca.commands?.register) {

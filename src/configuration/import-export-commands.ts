@@ -9,7 +9,7 @@ import {
 import { bad, exact, uniq, arg } from '../shared/value-validation.ts'
 import { stateOf } from '../domain-model/group-state-schema.ts'
 import { iconLabel } from '../domain-model/appearance-assets.ts'
-import { prefs, AVATAR_KEYS, samePref } from '../domain-model/preference-schema.ts'
+import { AVATAR_KEYS, samePref } from '../domain-model/preference-schema.ts'
 import { validSlots } from '../domain-model/numbered-slot-schema.ts'
 import type { SessionDirectory } from '../orca-client/local-session-directory.ts'
 import type { PluginStateStore } from '../storage/plugin-state-store.ts'
@@ -50,7 +50,7 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
       )
     )
       bad('配置格式、版本或 Bot 列表无效')
-    const p = prefs(x.preferences),
+    const p = await store.normalizePreferences(x.preferences),
       r = await root()
     if (!Object.prototype.hasOwnProperty.call(x.preferences, 'aboutText'))
       p.aboutText = r.prefs.aboutText
@@ -137,14 +137,18 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
           if (!prior.has(g.id))
             detail({ bot, kind: '分组', label: g.name, before: '不存在', after: '新增' })
         const ol = new Map(old.links.map((l) => [l.chat, l.group])),
-          nl = new Map(s.links.map((l) => [l.chat, l.group]))
+          nl = new Map(s.links.map((l) => [l.chat, l.group])),
+          oldHiddenIds = new Set(old.hidden),
+          newHiddenIds = new Set(s.hidden),
+          oldIcons = new Map(old.icons.map((i) => [i.chat, i.icon])),
+          newIcons = new Map(s.icons.map((i) => [i.chat, i.icon]))
         for (const c of cs.filter((c) => !c.home)) {
           const before = prior.get(ol.get(c.id) ?? '')?.name ?? '未分组',
             after = next.get(nl.get(c.id) ?? '')?.name ?? '未分组'
           if (before !== after || ol.get(c.id) !== nl.get(c.id))
             detail({ bot, kind: '会话归组', label: c.title, before, after })
-          const oh = old.hidden.includes(c.id),
-            nh = s.hidden.includes(c.id)
+          const oh = oldHiddenIds.has(c.id),
+            nh = newHiddenIds.has(c.id)
           if (oh !== nh)
             detail({
               bot,
@@ -153,8 +157,8 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
               before: oh ? '隐藏' : '显示',
               after: nh ? '隐藏' : '恢复至 ' + after
             })
-          const oi = old.icons.find((i) => i.chat === c.id)?.icon ?? '无',
-            ni = s.icons.find((i) => i.chat === c.id)?.icon ?? '无'
+          const oi = oldIcons.get(c.id) ?? '无',
+            ni = newIcons.get(c.id) ?? '无'
           if (oi !== ni)
             detail({
               bot,

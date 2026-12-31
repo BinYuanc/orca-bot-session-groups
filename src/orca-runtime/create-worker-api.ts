@@ -6,6 +6,7 @@ import { createConfigTransferCommands } from '../configuration/import-export-com
 import { createGroupCommands } from '../groups/session-group-commands.ts'
 import { createNumberedSessionCommands } from '../shortcuts/numbered-session-commands.ts'
 import { createPreferenceCommands } from '../preferences/panel-preference-commands.ts'
+import { createPetWorkshopCommands } from '../preferences/pet-workshop-commands.ts'
 import { createSessionStatusService } from '../status/session-status-service.ts'
 import { createProposalCommands } from '../mcp-bridge/proposal-transaction-commands.ts'
 
@@ -26,6 +27,7 @@ export function makeApi(storage: StoragePort, run: RunOrcaCommand = cli) {
     restoreReminder: status.restoreReminder,
     ...createNumberedSessionCommands(store, directory),
     ...createPreferenceCommands(store),
+    ...createPetWorkshopCommands(store),
     ...createConfigTransferCommands(store, directory),
     change: groups.change
   }

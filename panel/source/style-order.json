@@ -47,6 +47,7 @@
   "domains/pet/greet-and-blink.css",
   "domains/sky/scene-settings-preview.css",
   "domains/pet/custom-avatar-and-picker.css",
+  "domains/pet/pet-workshop.css",
   "domains/sky/edge-to-edge-hero-and-pinned-row.css",
   "domains/mcp/connection-and-proposal-preview.css",
   "domains/sessions/activity-recency-and-schedule-tags.css",
@@ -58,5 +59,7 @@
   "domains/navigation/scrollable-bot-tabs.css",
   "domains/navigation/secondary-page-insets.css",
   "domains/shortcuts/header-jump-trigger-visibility.css",
-  "domains/groups/running-session-flow-lines.css"
+  "domains/groups/running-session-flow-lines.css",
+  "domains/status/waiting-relay.css",
+  "domains/sessions/virtual-session-window.css"
 ]

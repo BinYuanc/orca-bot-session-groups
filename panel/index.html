@@ -3821,6 +3821,175 @@ svg {
     visibility: visible !important;
   }
 }
+.pet-workshop {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.pet-workshop h3 {
+  margin: 6px 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pet-workshop-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.pet-workshop-top .help {
+  margin: 0;
+  flex: 1;
+}
+.pet-workshop-entry {
+  width: 100%;
+  margin-bottom: 5px;
+  text-align: center;
+}
+.pet-workshop-notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.pet-workshop-notice:empty {
+  display: none;
+}
+.pet-workshop-notice.err {
+  color: #bf584c;
+}
+.pet-workshop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(83px, 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+.pet-workshop-library > .help {
+  margin: 4px 0;
+}
+.pet-workshop-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-width: 0;
+  min-height: 84px;
+  gap: 3px;
+  padding: 7px 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--fg);
+  background: var(--card-base);
+  cursor: pointer;
+}
+.pet-workshop-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card-base));
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.pet-workshop-card:focus-visible,
+.pet-workshop-card:hover {
+  border-color: var(--accent);
+}
+.pet-workshop-card-art {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.pet-workshop-card-name {
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.pet-workshop-badge {
+  font-size: 10px;
+  color: var(--accent);
+  line-height: 1.1;
+}
+.pet-workshop-preview {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-base);
+}
+.pet-workshop-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.pet-workshop-preview-head strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pet-workshop-preview-content {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.pet-workshop-stage {
+  display: grid;
+  place-items: center;
+  height: 116px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--card-base));
+  overflow: hidden;
+}
+.pet-workshop-stage .pet-pack-frame {
+  width: 108px;
+  height: 108px;
+}
+.pet-workshop-caption {
+  font-size: 11px;
+  color: var(--muted);
+}
+.pet-workshop-modes,
+.pet-workshop-actions,
+.pet-workshop-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.pet-workshop-modes button,
+.pet-workshop-actions button {
+  min-height: 27px;
+  flex: 1 0 auto;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card-base);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.pet-workshop-modes button[aria-pressed='true'],
+.pet-workshop-actions button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--card-base));
+  color: var(--fg);
+}
+.pet-workshop-buttons {
+  justify-content: flex-end;
+  align-items: center;
+}
+.pet-workshop-remove {
+  padding: 5px 7px;
+  color: #bf584c;
+  font-size: 11px;
+}
+.pet-workshop button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
 /* v036 visual unity pass: artwork meets panel edges and softens into the list. */
 .shell {
   --panel-pad: 10px;
@@ -4801,93 +4970,207 @@ section.g:hover .row::after {
 #jump {
   display: none !important;
 }
-/* Electric current flow overlay on active ('working') tree branches */
-section.g {
-  position: relative;
-}
-.flow-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-  z-index: 2;
-}
-.flow-base {
-  fill: none;
-  stroke: var(--flow-base);
-  stroke-width: 1.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.65;
-}
-.flow-tail,
-.flow-mid,
-.flow-head {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: flow-dash 1.7s linear infinite;
-}
-.flow-tail {
-  stroke: var(--flow-a);
-  stroke-width: 1.85;
-  stroke-dasharray: 15 5;
-  opacity: 0.52;
-}
-.flow-mid {
-  stroke: var(--flow-b);
-  stroke-width: 1.75;
-  stroke-dasharray: 8.5 11.5;
-  opacity: 0.88;
-}
-.flow-head {
-  stroke: var(--flow-core);
-  stroke-width: 2.25;
-  stroke-dasharray: 3.2 16.8;
-  opacity: 1;
-  filter: drop-shadow(0 0 3px var(--flow-glow));
-}
+/* Jade glint: one tiny local branch highlight, never a moving whole-tree overlay. */
 :root {
-  --flow-base: rgba(13, 158, 132, 0.36);
-  --flow-a: #18c4a4;
-  --flow-b: #0d9f85;
-  --flow-core: #056656;
-  --flow-glow: rgba(16, 185, 155, 0.55);
+  --flow-jade: #187d6c;
 }
 :root.dark {
-  --flow-base: rgba(109, 221, 197, 0.32);
-  --flow-a: #3ee0c0;
-  --flow-b: #74f0d8;
-  --flow-core: #ffffff;
-  --flow-glow: rgba(109, 221, 197, 0.85);
+  --flow-jade: #79c8b9;
 }
-:root[data-flow='false'] .flow-svg {
+
+/* Keep the existing thin group trunk; only this working row's own branch gains color. */
+:root[data-flow='true'] #list section.g > .row[data-flow-running='true']::after {
+  border-top-color: color-mix(in srgb, var(--flow-jade) 76%, var(--tree));
+}
+.flow-glint {
   display: none;
 }
-@keyframes flow-dash {
-  from {
-    stroke-dashoffset: 0;
+:root[data-flow='true'][data-window-active='true']:not([data-secondary='true']):not([data-bento='true']):not([data-navigating='true'])
+  #list section.g > .row[data-flow-running='true'] > .flow-glint {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  top: calc(50% - 1px);
+  left: -10px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--flow-jade);
+  opacity: 0;
+  animation: jade-branch-glint 4.2s linear infinite;
+  animation-delay: var(--flow-delay, 0s);
+}
+
+/* Travel down the tiny local trunk segment and then into that row. The long
+   quiet tail is intentional; no white flash, glow, repeated dashes or shadow. */
+@keyframes jade-branch-glint {
+  0% {
+    opacity: 0;
+    transform: translate(0, -12px);
   }
-  to {
-    stroke-dashoffset: -20;
+  10% {
+    opacity: 0.78;
+    transform: translate(0, -9px);
+  }
+  27% {
+    opacity: 0.9;
+    transform: translate(0, 0);
+  }
+  47% {
+    opacity: 0.82;
+    transform: translate(9px, 0);
+  }
+  59%,
+  100% {
+    opacity: 0;
+    transform: translate(9px, 0);
   }
 }
+
+/* State remains readable even with flow disabled, but running rows never add
+   three independent wave animations on top of the branch glint. */
+#list section.g .row .status-dot.working .status-wave i,
+#list section.g .grp-state-dot.working {
+  animation: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
+  .flow-glint {
+    display: none !important;
+    animation: none !important;
+  }
   .pixel-banner,
   .pixel-bg,
   .pixel-sky-canvas {
     transition: none;
   }
-  .flow-tail,
-  .flow-mid,
-  .flow-head {
-    animation: none !important;
+}
+/* A compact second-line relay under the pet, without changing hero/list layout. */
+#waiting-relay {
+  position: absolute;
+  top: 44px;
+  left: var(--panel-pad, 10px);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 2 * var(--panel-pad, 10px));
+  height: 23px;
+  overflow: hidden;
+  color: #813a0c;
+  background: #fff3e3;
+  border: 1px solid #eac59e;
+  border-radius: 7px;
+}
+#waiting-relay[hidden] {
+  display: none;
+}
+#pixel-header #waiting-relay button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 21px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+#pixel-header #waiting-relay button:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+#pixel-header #waiting-relay button:hover {
+  background: #ffe4c7;
+}
+#pixel-header #waiting-relay button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+#pixel-header #waiting-relay-open {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+#waiting-relay-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  background: #c86616;
+  border-radius: 50%;
+}
+.waiting-relay-label {
+  flex: none;
+  font-weight: 650;
+}
+#waiting-relay-name {
+  min-width: 0;
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#pixel-header #waiting-relay-dismiss {
+  flex: 0 0 23px;
+  width: 23px;
+  justify-content: center;
+  padding: 0;
+  border-left: 1px solid #ead0b4;
+  font-size: 16px;
+}
+:root.dark #waiting-relay {
+  color: #ffcea0;
+  background: #372b27;
+  border-color: #775034;
+}
+:root.dark #waiting-relay-dot {
+  background: #f4a564;
+}
+:root.dark #pixel-header #waiting-relay button:hover {
+  background: #543927;
+}
+:root.dark #pixel-header #waiting-relay-dismiss {
+  border-left-color: #775034;
+}
+/* Large groups keep every logical session but materialize only visible rows. */
+:root {
+  --virtual-row-height: 31px;
+  --virtual-row-gap: 1px;
+}
+:root[data-density='comfortable'] {
+  --virtual-row-height: 39px;
+}
+.g[data-virtual='true'] > .row {
+  height: var(--virtual-row-height);
+  min-height: var(--virtual-row-height);
+  max-height: var(--virtual-row-height);
+  margin-block: var(--virtual-row-gap) 0;
+}
+.g[data-virtual='true'] > .virtual-spacer {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.g[data-virtual='true'] > .virtual-spacer::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid color-mix(in srgb, var(--group-color) 30%, var(--tree));
+}
+@media (max-width: 320px) {
+  .g[data-virtual='true'] > .virtual-spacer::before {
+    left: 13px;
   }
-  .flow-svg {
-    display: none;
-  }
+}
+#list:has(> .g[data-virtual='true']) {
+  overflow-anchor: none;
 }
 </style></head><body><div class="shell"><header class="bar pixel-banner" id="pixel-header" data-scene="day" data-banner-style="pixel"
   ><div class="pixel-bg" aria-hidden="true"></div
@@ -4998,6 +5281,11 @@ section.g {
       aria-label="切换深色主题"
       title="切换深色主题"
     ></button></div
+  ><div id="waiting-relay" role="group" aria-label="待你接力" hidden
+    ><button id="waiting-relay-open" type="button"
+      ><span id="waiting-relay-dot" aria-hidden="true"></span><span class="waiting-relay-label">待你接力</span
+      ><span id="waiting-relay-name"></span></button
+    ><button id="waiting-relay-dismiss" type="button" aria-label="收起本次提醒">×</button></div
   ><div class="tabs" id="bots" role="tablist" aria-label="选择 Bot"></div
 ></header>
 <div id="top-menu" class="top-menu"></div><div id="editor"></div><div id="status" class="status" role="status" aria-live="polite"></div><div id="undo" class="undo" aria-live="polite"></div><main id="list" aria-label="会话组"></main><div id="cool-tip" class="cool-tip" role="tooltip"></div></div><script>/* Pure pixel-banner state. No DOM, timers, persistence, or networking. */
@@ -5341,6 +5629,7 @@ function renderHeaderDecor() {
     robot.title = moodLabels[decorMood] + ' · 点击打招呼';
   }
   syncRobotAvatar(result.mood, visible);
+  refreshWaitingRelay(visible, motionMedia.matches);
   if (!visible || motionMedia.matches) {
     stopMeteor();
     return;
@@ -5477,6 +5766,164 @@ function createPetGazeBlend(pack, fallback) {
     },
   };
 }
+// One finite/looping frame scheduler, shared by the header and the workshop.
+// Its owner supplies visibility, frame binding and completion behavior.
+function stopPetSequence(state) {
+  if (state.timer !== null) clearTimeout(state.timer);
+  state.timer = null;
+  state.generation++;
+  state.playing = false;
+}
+
+function playPetSequence(state, options) {
+  stopPetSequence(state);
+  const {
+    pack,
+    name,
+    oneShot = false,
+    maxLoops = Infinity,
+    isLive,
+    showFrame,
+    onFinish = () => {},
+  } = options;
+  if (!isLive()) return false;
+  const animation = pack?.animations?.[name];
+  const frames = animation?.frames?.filter((id) => packFrameSource(pack, id)) || [];
+  if (!frames.length) return false;
+  const frameMs = Number.isFinite(animation.frameMs) ? Math.max(40, animation.frameMs) : 120;
+  const repeated = !oneShot && !!animation.loop && frames.length > 1;
+  const generation = state.generation;
+  let index = 0,
+    loops = 0;
+  const live = () => state.generation === generation && isLive();
+  const finish = () => {
+    if (state.generation !== generation) return;
+    state.timer = null;
+    state.playing = false;
+    if (isLive()) onFinish();
+  };
+  const tick = () => {
+    if (state.generation !== generation) return;
+    state.timer = null;
+    if (!live()) {
+      state.playing = false;
+      return;
+    }
+    index++;
+    if (index >= frames.length) {
+      loops++;
+      if (!repeated || loops >= maxLoops) return finish();
+      index = 0;
+    }
+    showFrame(frames[index]);
+    state.timer = setTimeout(tick, frameMs);
+  };
+  showFrame(frames[0]);
+  if (state.reduced) {
+    // A static action pose acknowledges a click without running animation.
+    if (oneShot) state.timer = setTimeout(finish, Math.min(2000, Math.max(350, frameMs * frames.length)));
+    return true;
+  }
+  if (!oneShot && frames.length === 1) {
+    onFinish();
+    return true;
+  }
+  state.playing = true;
+  state.timer = setTimeout(tick, frameMs);
+  return true;
+}
+// The ordinary header owns at most one custom pack. The full catalogue is
+// never requested here: an inactive/unselected custom pack consumes no frames.
+const selectedCustomPet = {
+  id: '',
+  pack: null,
+  pending: null,
+  generation: 0,
+  error: '',
+  retryAt: 0,
+};
+
+function isCustomPetId(id) {
+  return typeof id === 'string' && id.length <= 48 && /^custom-[a-z][a-z0-9-]*$/.test(id);
+}
+
+function selectedCustomPetPack() {
+  return selectedCustomPet.id === prefs.selectedPetId ? selectedCustomPet.pack : null;
+}
+
+function syncSelectedCustomPetId() {
+  const id = isCustomPetId(prefs.selectedPetId) ? prefs.selectedPetId : '';
+  const state = selectedCustomPet;
+  if (id !== state.id) {
+    state.id = id;
+    state.pack = null;
+    state.pending = null;
+    state.error = '';
+    state.retryAt = 0;
+    state.generation++;
+  }
+  return id;
+}
+
+function rememberSelectedCustomPet(pack) {
+  const id = syncSelectedCustomPetId();
+  if (id && pack?.id === id) {
+    // The workshop already fetched or validated these exact saved frames.
+    selectedCustomPet.generation++;
+    selectedCustomPet.pending = null;
+    selectedCustomPet.pack = pack;
+    selectedCustomPet.error = '';
+    selectedCustomPet.retryAt = 0;
+  }
+}
+
+function requestSelectedCustomPet(force = false) {
+  const id = syncSelectedCustomPetId();
+  const state = selectedCustomPet;
+  if (!id) return Promise.resolve(null);
+  if (state.pack) return Promise.resolve(state.pack);
+  if (state.pending) return state.pending;
+  if (!force && Date.now() < state.retryAt) return Promise.resolve(null);
+  const generation = state.generation;
+  const live = () => state.generation === generation && prefs.selectedPetId === id;
+  state.error = '';
+  state.pending = api('petWorkshopGet', { id })
+    .then((pack) => {
+      if (!live()) return null;
+      if (pack?.id !== id || !pack.frames || !pack.animations || !pack.gaze) throw Error('宠物素材不可用');
+      state.pack = pack;
+      return pack;
+    })
+    .catch((error) => {
+      if (live()) {
+        state.error = error?.message || '宠物加载失败';
+        state.retryAt = Date.now() + 10000;
+      }
+      return null;
+    })
+    .finally(() => {
+      if (!live()) return;
+      state.pending = null;
+      if (document.hidden || busy || pendingBot) return;
+      if (settingsMode === 'avatar') draw();
+      else if (document.documentElement.dataset.secondary !== 'true') renderDecor();
+    });
+  return state.pending;
+}
+
+async function getWorkshopPetPack(id) {
+  const builtIn = builtInPetPacks.find((pack) => pack.id === id);
+  if (builtIn) return builtIn;
+  if (!isCustomPetId(id)) throw Error('未知宠物');
+  if (id === prefs.selectedPetId) {
+    const pack = await requestSelectedCustomPet(true);
+    if (!pack) throw Error(selectedCustomPet.error || '宠物加载已取消');
+    return pack;
+  }
+  const pack = await api('petWorkshopGet', { id });
+  if (pack?.id !== id || !pack.frames || !pack.animations || !pack.gaze) throw Error('宠物素材不可用');
+  return pack;
+}
 // A pack owns artwork only. Status is supplied by the existing header controller.
 const petPackState = {
   pack: null,
@@ -5497,7 +5944,7 @@ const petPackState = {
 };
 
 function selectedPetPack() {
-  return builtInPetPacks.find((pack) => pack.id === prefs.selectedPetId) || null;
+  return builtInPetPacks.find((pack) => pack.id === prefs.selectedPetId) || selectedCustomPetPack();
 }
 
 function packFrameSource(pack, frame) {
@@ -5506,12 +5953,16 @@ function packFrameSource(pack, frame) {
 }
 
 function petPackPreview(pack) {
+  return petPackImage(packFrameSource(pack, pack.preview));
+}
+
+function petPackImage(source, lazy = false) {
   const image = tag('img', 'pet-pack-frame');
   image.alt = '';
   image.draggable = false;
   image.decoding = 'async';
-  const src = packFrameSource(pack, pack.preview);
-  if (src) image.src = src;
+  if (lazy) image.loading = 'lazy';
+  if (typeof source === 'string' && /^data:image\/(?:webp|png);base64,/.test(source)) image.src = source;
   return image;
 }
 
@@ -5529,11 +5980,7 @@ function petPackVisibleNow() {
 }
 
 function stopPetPackTimer() {
-  const state = petPackState;
-  if (state.timer !== null) clearTimeout(state.timer);
-  state.timer = null;
-  state.generation++;
-  state.playing = false;
+  stopPetSequence(petPackState);
 }
 
 function resetPetPackBody() {
@@ -5633,53 +6080,19 @@ function notePetPackPointer() {
 
 function playPetPackAnimation(name, click = false) {
   const state = petPackState;
-  stopPetPackTimer();
-  if (!petPackVisibleNow()) return false;
-  const animation = state.pack.animations?.[name];
-  const frames = animation?.frames?.filter((id) => packFrameSource(state.pack, id)) || [];
-  if (!frames.length) return false;
-  const frameMs = Number.isFinite(animation.frameMs) ? Math.max(40, animation.frameMs) : 120;
-  const repeated = !click && !!animation.loop && frames.length > 1;
-  const generation = state.generation;
-  let index = 0;
-  const live = () => state.generation === generation && petPackVisibleNow();
-  const finish = () => {
-    if (!live()) return;
-    state.timer = null;
-    state.playing = false;
-    if (click) {
-      state.action = '';
-      playPetPackMood();
-    } else if (state.mood === 'idle') showPetPackGaze();
-  };
-  const tick = () => {
-    if (state.generation !== generation) return;
-    state.timer = null;
-    if (!live()) {
-      if (state.generation === generation) state.playing = false;
-      return;
-    }
-    index++;
-    if (index >= frames.length) {
-      if (!repeated) return finish();
-      index = 0;
-    }
-    showPetPackFrame(frames[index]);
-    state.timer = setTimeout(tick, frameMs);
-  };
-  showPetPackFrame(frames[0]);
-  if (state.reduced) {
-    // An optional static pose still acknowledges a click without animating.
-    if (click) state.timer = setTimeout(finish, Math.min(2000, Math.max(350, frameMs * frames.length)));
-    return true;
-  }
-  if (!click && frames.length === 1) {
-    if (state.mood === 'idle') showPetPackGaze();
-    return true;
-  }
-  state.playing = true;
-  state.timer = setTimeout(tick, frameMs);
-  return true;
+  return playPetSequence(state, {
+    pack: state.pack,
+    name,
+    oneShot: click,
+    isLive: petPackVisibleNow,
+    showFrame: showPetPackFrame,
+    onFinish: () => {
+      if (click) {
+        state.action = '';
+        playPetPackMood();
+      } else if (state.mood === 'idle') showPetPackGaze();
+    },
+  });
 }
 
 function playPetPackMood() {
@@ -5789,6 +6202,8 @@ function syncRobotAvatar(mood, visible = true) {
   const robot = $('pixel-robot'),
     mount = $('robot-avatar');
   if (!robot || !mount) return;
+  const selectedCustomId = syncSelectedCustomPetId();
+  if (selectedCustomId && visible && !selectedCustomPet.pack) requestSelectedCustomPet();
   const pack = selectedPetPack();
   if (pack) {
     if (robot.dataset.greet === 'true') stopGreet();
@@ -5802,7 +6217,9 @@ function syncRobotAvatar(mood, visible = true) {
     mount.style.transform = '';
     avatarRendered = null;
   }
-  const value = avatarFor(mood);
+  // While a selected custom pack is loading, show the original SVG rather
+  // than unexpectedly switching to the user's separately stored static avatar.
+  const value = selectedCustomId ? '' : avatarFor(mood);
   if (value === avatarRendered) return;
   avatarRendered = value;
   mount.replaceChildren();
@@ -5811,18 +6228,19 @@ function syncRobotAvatar(mood, visible = true) {
   if (value) mount.append(icon(value));
 }
 async function saveAvatar(key, value) {
+  if (settingsMode !== 'avatar') return;
   if (key !== '*' && !Object.hasOwn(avatarLabels, key)) return;
   if (value !== '' && !isImageIcon(value)) return;
   const avatar = key === '*' ? blankAvatar() : { ...avatarValue(), [key]: value };
   await savePetPreferences({ avatar }, '机器人形象已保存');
 }
-async function selectPetPack(id) {
-  if (id !== 'classic' && !builtInPetPacks.some((pack) => pack.id === id)) return;
-  if ((prefs.selectedPetId || 'classic') === id) return;
-  await savePetPreferences({ selectedPetId: id }, '机器人形象已切换');
+async function selectPetPack(id, redraw = true) {
+  if (id !== 'classic' && !isCustomPetId(id) && !builtInPetPacks.some((pack) => pack.id === id)) return false;
+  if ((prefs.selectedPetId || 'classic') === id) return true;
+  return savePetPreferences({ selectedPetId: id }, '机器人形象已切换', redraw);
 }
-async function savePetPreferences(patch, message) {
-  if (busy || !view || settingsMode !== 'avatar') return;
+async function savePetPreferences(patch, message, redraw = true) {
+  if (busy || !view || !['avatar', 'petWorkshop'].includes(settingsMode)) return false;
   const source = view,
     bot = current,
     ticket = serial,
@@ -5834,14 +6252,18 @@ async function savePetPreferences(patch, message) {
       prefs = next;
       settingsDraft = { ...prefs };
       settingsBase = { ...prefs };
-      draw();
+      syncSelectedCustomPetId();
+      if (redraw) draw();
+      else renderDecor();
       say(message, false, true);
+      return true;
     }
   } catch (e) {
     if (live()) say(e.message || '形象未保存，请重试', true);
   } finally {
     if (live()) lock(false);
   }
+  return false;
 }
 let robotGreetTimer = null,
   lastGreet = 0;
@@ -6563,6 +6985,7 @@ list.addEventListener(
   'scroll',
   () => {
     list.dataset.pinnedStuck = String(list.scrollTop > 2);
+    scheduleVirtualSessionWindows();
     if (
       restoring ||
       sortDrag ||
@@ -6589,7 +7012,7 @@ async function restoreAnchor(bot, ticket) {
     if (ticket !== serial || current !== bot) return;
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
     if (ticket !== serial) return;
-    const row = a && [...document.querySelectorAll('.row[data-chat]')].find((e) => e.dataset.chat === a.chat);
+    const row = a && locateSessionRow(a.chat, a.offset);
     list.scrollTop = row
       ? list.scrollTop + row.getBoundingClientRect().top - list.getBoundingClientRect().top - a.offset
       : 0;
@@ -6730,11 +7153,33 @@ const detailValue = (v) =>
       ? '开启'
       : '关闭'
     : ({ compact: '紧凑', comfortable: '舒适', recent: '最近活动', manual: '手动' }[v] ?? String(v));
+// The current snapshot is immutable by convention; all updates replace statusSnap.
+let statusIndexSource = null;
+let statusIndex = new Map();
 function statusFresh() {
-  return !!statusSnap && !statusSnap.failed && Date.now() - statusSnap.at <= 90000;
+  const age = Date.now() - statusSnap?.at;
+  return !!statusSnap && !statusSnap.failed && age >= 0 && age <= 90000 && Array.isArray(statusSnap.bots);
 }
 function statusFor(bot, id) {
-  return statusFresh() ? statusSnap.bots.find((b) => b.bot === bot)?.chats.find((c) => c.id === id) : null;
+  if (!statusFresh()) {
+    if (statusIndexSource !== null) {
+      statusIndexSource = null;
+      statusIndex = new Map();
+    }
+    return null;
+  }
+  if (statusIndexSource !== statusSnap) {
+    const index = new Map();
+    for (const entry of statusSnap.bots) {
+      if (index.has(entry.bot)) continue;
+      const chats = new Map();
+      for (const chat of entry.chats) if (!chats.has(chat.id)) chats.set(chat.id, chat);
+      index.set(entry.bot, chats);
+    }
+    statusIndexSource = statusSnap;
+    statusIndex = index;
+  }
+  return statusIndex.get(bot)?.get(id);
 }
 const stateLabels = { needs: '等你', working: '运行中', done: '已完成', idle: '空闲', unknown: '状态未确认' };
 function statusGlyph(state) {
@@ -6777,24 +7222,22 @@ function stampStatus(parent, bot, id) {
   dot.append(statusGlyph(state));
   parent.prepend(dot);
 }
-function allStatusRows() {
+function allStatusRows(predicate = null) {
   if (!statusFresh()) return [];
-  return statusSnap.bots.flatMap((b) =>
-    b.chats.map((c) => ({
+  return statusSnap.bots.flatMap((b) => {
+    const chats = predicate ? b.chats.filter(predicate) : b.chats;
+    if (!chats.length) return [];
+    const hidden = b.bot === current ? hiddenIds() : knownHiddenByBot.get(b.bot);
+    return chats.map((c) => ({
       ...c,
       bot: b.bot,
       botName: b.name,
-      hidden:
-        b.bot === current
-          ? hiddenIds().has(c.id)
-          : knownHiddenByBot.has(b.bot)
-            ? knownHiddenByBot.get(b.bot).has(c.id)
-            : c.hidden,
-    })),
-  );
+      hidden: hidden ? hidden.has(c.id) : c.hidden,
+    }));
+  });
 }
 function waitingRows() {
-  return allStatusRows().filter((c) => c.state === 'needs');
+  return allStatusRows((c) => c.state === 'needs');
 }
 function bindSpotlight(grid) {
   let active = null,
@@ -6841,13 +7284,24 @@ function bindSpotlight(grid) {
 }
 function drawBento() {
   const prev = list.querySelector('.bento-page'),
+    fresh = statusFresh(),
+    rows = allStatusRows(),
+    shown = rows.filter((c) => c.hidden === false),
+    coverage = statusSnap?.coverage;
+  const waiting = rows.filter((c) => c.state === 'needs' && !c.dismissed),
+    dismissed = rows.filter((c) => c.state === 'needs' && c.dismissed),
+    working = shown.filter((c) => c.state === 'working'),
+    focus = shown.filter((c) => Number.isInteger(c.slot)).sort((a, b) => a.slot - b.slot),
+    activity = shown.filter((c) => elapsed(c.lastActivityAt)).sort(recent);
+  // Only rendered items and section counts affect the DOM. Never stringify the complete
+  // cross-Bot snapshot simply to determine whether six preview cards changed.
+  const preview = (key, items) => [items.length, items.slice(0, bentoExpand.has(key) ? items.length : 6)],
     sig = JSON.stringify([
-      statusFresh(),
-      statusFresh() ? allStatusRows() : null,
-      [...bentoExpand],
-      dismissExpanded,
-      prefs.showTime,
-      Math.floor(Date.now() / 60000),
+      fresh, refreshing, statusSnap?.partial, coverage?.chatsComplete,
+      rows.some((c) => c.hidden === null), prefs.showTime, Math.floor(Date.now() / 60000),
+      [...bentoExpand], dismissExpanded, preview('needs', waiting), preview('working', working),
+      preview('focus', focus), preview('recent', activity), dismissed.length,
+      dismissExpanded ? dismissed : null,
     ]);
   if (prev?.dataset.renderSig === sig) return;
   prev?.remove();
@@ -6855,10 +7309,6 @@ function drawBento() {
   p.dataset.renderSig = sig;
   p.setAttribute('aria-label', 'Bento 总览');
   list.append(p);
-  const fresh = statusFresh(),
-    rows = allStatusRows(),
-    shown = rows.filter((c) => c.hidden === false),
-    coverage = statusSnap?.coverage;
   const head = tag('div', 'bento-head');
   head.append(
     tag('span', 'bento-scope', '全部本机 Bot'),
@@ -6939,11 +7389,6 @@ function drawBento() {
         );
       p.append(block);
     };
-  const waiting = rows.filter((c) => c.state === 'needs' && !c.dismissed),
-    dismissed = rows.filter((c) => c.state === 'needs' && c.dismissed),
-    working = shown.filter((c) => c.state === 'working'),
-    focus = shown.filter((c) => Number.isInteger(c.slot)).sort((a, b) => a.slot - b.slot),
-    activity = shown.filter((c) => elapsed(c.lastActivityAt)).sort(recent);
   if (waiting.length)
     section(
       'needs',
@@ -7145,6 +7590,182 @@ async function changeReminder(c, restore) {
     }
   }
 }
+// One event-driven header surface for the same verified waits as the existing queue.
+// Snapshot tokens authorize dismissals; waitEpisode identifies new work across refreshes.
+const waitingRelay = {
+  snap: null,
+  at: 0,
+  baseline: false,
+  seen: new Map(),
+  rows: [],
+  target: null,
+  visible: false,
+  reduced: false,
+  opening: false,
+  pulse: null,
+  rendered: '',
+};
+const relayKey = (row) => JSON.stringify([row.bot, row.id]);
+
+function relaySnapshotFresh(snap) {
+  return (
+    snap === statusSnap &&
+    statusFresh() &&
+    Number.isSafeInteger(snap?.at) &&
+    snap.at <= Date.now() &&
+    snap.at >= waitingRelay.at &&
+    Array.isArray(snap.bots)
+  );
+}
+
+function relayConfirmed(row) {
+  return (
+    row.state === 'needs' &&
+    row.dismissed === false &&
+    typeof row.bot === 'string' &&
+    !!row.bot &&
+    typeof row.id === 'string' &&
+    !!row.id &&
+    typeof row.dismissToken === 'string' &&
+    !!row.dismissToken &&
+    ((Number.isSafeInteger(row.needsCount) && row.needsCount > 0) || row.waiting === true)
+  );
+}
+
+function stopWaitingRelayPulse() {
+  waitingRelay.pulse?.cancel();
+  waitingRelay.pulse = null;
+}
+
+function syncWaitingRelayButtons(locked = busy) {
+  const disabled = locked || waitingRelay.opening || !waitingRelay.visible || !waitingRelay.target;
+  for (const id of ['waiting-relay-open', 'waiting-relay-dismiss']) {
+    const el = $(id);
+    if (el && el.disabled !== disabled) el.disabled = disabled;
+  }
+}
+
+function paintWaitingRelay() {
+  const state = waitingRelay, wrap = $('waiting-relay');
+  if (!wrap) return;
+  const row = state.visible && relaySnapshotFresh(state.snap) ? state.target : null;
+  if (!row) {
+    if (!wrap.hidden) wrap.hidden = true;
+    state.rendered = '';
+    stopWaitingRelayPulse();
+    syncWaitingRelayButtons();
+    return;
+  }
+  const title = row.home ? '主聊天' : row.title || '未命名会话',
+    label = row.botName + ' · ' + title,
+    sig = JSON.stringify([row.bot, row.id, label]);
+  if (state.rendered !== sig) {
+    const open = $('waiting-relay-open'), dismiss = $('waiting-relay-dismiss');
+    $('waiting-relay-name').textContent = title;
+    open.title = '打开待你接力：' + label;
+    open.setAttribute('aria-label', open.title);
+    dismiss.title = '收起本次提醒（原待办保留）：' + label;
+    dismiss.setAttribute('aria-label', dismiss.title);
+    state.rendered = sig;
+  }
+  if (wrap.hidden) wrap.hidden = false;
+  syncWaitingRelayButtons();
+}
+
+function refreshWaitingRelay(visible, reduced, snap = statusSnap) {
+  const state = waitingRelay;
+  state.visible = !!visible;
+  state.reduced = !!reduced;
+  if (!state.visible || state.reduced) stopWaitingRelayPulse();
+  let newEpisode = null;
+  if (!relaySnapshotFresh(snap)) {
+    state.snap = null;
+    state.rows = [];
+    state.target = null;
+    paintWaitingRelay();
+    return;
+  }
+  if (snap !== state.snap) {
+    state.snap = snap;
+    state.at = snap.at;
+    // Reuse the status projection, without re-reading on theme/scene rerenders.
+    const waits = waitingRows(), confirmed = waits.filter(relayConfirmed);
+    const fresh = [];
+    for (const row of confirmed) {
+      const key = relayKey(row), episode = row.waitEpisode;
+      if (typeof episode === 'string' && episode) {
+        if (state.baseline && state.seen.get(key) !== episode) fresh.push(row);
+        state.seen.set(key, episode);
+      }
+    }
+    // A dismissed episode is intentionally remembered; restoring it is not new work.
+    for (const row of waits) {
+      if (row.dismissed === true && typeof row.waitEpisode === 'string' && row.waitEpisode)
+        state.seen.set(relayKey(row), row.waitEpisode);
+    }
+    state.rows = confirmed;
+    const previous = state.target && relayKey(state.target);
+    state.target = (previous && confirmed.find((row) => relayKey(row) === previous)) || confirmed[0] || null;
+    state.baseline = true;
+    // Put real new work first, but never move the target in an in-flight open.
+    if (fresh.length && state.visible && !state.opening) {
+      state.target = fresh[0];
+      newEpisode = state.target;
+    }
+  }
+  paintWaitingRelay();
+  if (newEpisode && !state.reduced) {
+    const dot = $('waiting-relay-dot');
+    stopWaitingRelayPulse();
+    // The animation is a bounded compositor pulse; no JS timer or polling loop.
+    if (dot?.animate) {
+      const run = dot.animate(
+        [{ transform: 'scale(1)' }, { transform: 'scale(1.45)', offset: 0.35 }, { transform: 'scale(1)' }],
+        { duration: 520, easing: 'ease-out', iterations: 1 },
+      );
+      state.pulse = run;
+      run.onfinish = () => {
+        if (state.pulse === run) state.pulse = null;
+      };
+    }
+  }
+}
+
+function currentWaitingRelayTarget() {
+  const state = waitingRelay;
+  if (busy || !state.visible || state.opening || !relaySnapshotFresh(state.snap)) {
+    if (!relaySnapshotFresh(state.snap)) paintWaitingRelay();
+    return null;
+  }
+  return state.target;
+}
+
+async function openWaitingRelayTarget() {
+  const row = currentWaitingRelayTarget();
+  if (!row) return;
+  const state = waitingRelay, key = relayKey(row);
+  state.opening = true;
+  syncWaitingRelayButtons();
+  try {
+    const opened = await openExternalTarget(row);
+    // Only verified open success may advance. A failed open leaves its prompt in place.
+    if (opened && state.target && relayKey(state.target) === key && state.rows.length > 1) {
+      const index = state.rows.findIndex((entry) => relayKey(entry) === key);
+      state.target = state.rows[(index + 1) % state.rows.length];
+    }
+  } finally {
+    state.opening = false;
+    paintWaitingRelay();
+  }
+}
+async function dismissWaitingRelayTarget() {
+  const row = currentWaitingRelayTarget();
+  if (row) await changeReminder(row, false);
+}
+
+// Native controls keep keyboard navigation predictable without another global shortcut.
+$('waiting-relay-open')?.addEventListener('click', openWaitingRelayTarget);
+$('waiting-relay-dismiss')?.addEventListener('click', dismissWaitingRelayTarget);
 function syncGroupIndicators() {
   if (!view || !list) return;
   const links = new Map((view.state.links || []).map((l) => [l.chat, l.group]));
@@ -7637,6 +8258,7 @@ function lock(b) {
   $('bento-toggle').disabled = b || !view;
   $('theme-toggle').disabled = b || !view;
   $('pixel-robot').disabled = b || !view;
+  syncWaitingRelayButtons(b || !view);
   list.inert = b;
   editor.inert = b;
   $('top-menu').inert = b;
@@ -7712,7 +8334,7 @@ function resetBotModes() {
 function applyCachedAnchor(bot) {
   const a = lastAnchor.get(bot);
   if (!a) return;
-  const row = [...list.querySelectorAll('.row[data-chat]')].find((e) => e.dataset.chat === a.chat);
+  const row = locateSessionRow(a.chat, a.offset);
   if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - a.offset;
 }
 async function load(bot, internalTicket) {
@@ -7847,7 +8469,7 @@ function openChat(c) {
 }
 // Unique success path for panel tree, waiting, Bento and numbered navigation. No optimistic selection.
 async function openSession(name, p, target, failure, onFailure) {
-  if (busy || !view) return;
+  if (busy || !view) return false;
   const origin = current,
     source = view,
     ticket = serial,
@@ -7856,16 +8478,18 @@ async function openSession(name, p, target, failure, onFailure) {
   lock(true);
   try {
     const result = name === 'openSlot' ? await jumpRpc(name, p, 32000) : await api(name, p);
-    if (!live()) return;
+    if (!live()) return false;
     if (result?.ok !== true) throw Error(failure);
     selectedTarget = chosen;
     paintChatSelection();
     say('已打开原会话', false, true);
+    return true;
   } catch (e) {
     if (live()) {
       say(e.message || failure, true);
       onFailure?.();
     }
+    return false;
   } finally {
     if (live()) {
       lock(false);
@@ -7887,6 +8511,7 @@ function paintChatSelection() {
     home
       .querySelector('.home-open')
       ?.setAttribute('aria-pressed', String(isSelected(current, home.dataset.homechat)));
+  syncFlowLines();
 }
 function form(op, g) {
   bentoMode = false;
@@ -8669,6 +9294,7 @@ function startSort(e, kind, item, g, handle) {
   if (e.button !== 0 || busy || !view || organizing || menu || edit || choice || groupMenu || sortDrag)
     return;
   const parent = kind === 'group' ? list : item.parentElement,
+    virtual = kind === 'chat' ? virtualSessionGroup(parent) : null,
     items =
       kind === 'group'
         ? [...parent.children].filter(
@@ -8676,14 +9302,14 @@ function startSort(e, kind, item, g, handle) {
               x.matches('.g[data-group]:not([data-group=""])') && x.dataset.pinned === item.dataset.pinned,
           )
         : [...parent.children].filter((x) => x.matches('.row[data-chat]'));
-  const index = items.indexOf(item);
-  if (index < 0 || items.length < 2) return;
+  const index = virtual ? Number(item.dataset.virtualIndex) : items.indexOf(item);
+  if (index < 0 || (virtual ? virtual.rows.length : items.length) < 2) return;
   e.preventDefault();
   e.stopPropagation();
-  const startRects = items.map((x) => x.getBoundingClientRect()),
-    r = startRects[index],
+  const startRects = virtual ? [] : items.map((x) => x.getBoundingClientRect()),
+    r = virtual ? item.getBoundingClientRect() : startRects[index],
     gap =
-      index < items.length - 1
+      virtual ? virtualSessionStride() - r.height : index < items.length - 1
         ? startRects[index + 1].top - r.bottom
         : index > 0
           ? r.top - startRects[index - 1].bottom
@@ -8711,6 +9337,8 @@ function startSort(e, kind, item, g, handle) {
     handle,
     parent,
     items,
+    virtual,
+    startRect: r,
     index,
     target: index,
     rects: startRects,
@@ -8756,6 +9384,11 @@ function sortMove(e) {
   d.moved = true;
 }
 function sortTarget(d, y, scrollDelta) {
+  if (d.virtual) {
+    const distance = (y + scrollDelta - d.startRect.top - d.startRect.height / 2) / d.extent;
+    const offset = distance > 0 ? Math.floor(distance) : Math.ceil(distance);
+    return Math.max(0, Math.min(d.virtual.rows.length - 1, d.index + offset));
+  }
   let target = d.index;
   for (let i = 0; i < d.rects.length; i++) {
     if (i === d.index) continue;
@@ -8792,21 +9425,27 @@ function sortTick() {
   const scrollDelta = list.scrollTop - d.scroll;
   const target = d.valid ? sortTarget(d, d.y, scrollDelta) : d.index;
   d.target = target;
-  for (let i = 0; i < d.items.length; i++)
-    if (i !== d.index) {
+  if (d.virtual) syncVirtualSessionWindows(false, true);
+  const visibleItems = d.virtual ? [...d.virtual.nodes.values()] : d.items;
+  for (let j = 0; j < visibleItems.length; j++) {
+    const element = visibleItems[j], i = d.virtual ? Number(element.dataset.virtualIndex) : j;
+    if (element !== d.item) {
+      element.classList.add('sort-peer');
       const shift =
         target > d.index && i > d.index && i <= target
           ? -d.extent
           : target < d.index && i >= target && i < d.index
             ? d.extent
             : 0;
-      d.items[i].style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+      const translate = shift ? 'translateY(' + shift + 'px)' : '';
+      if (element.style.transform !== translate) element.style.transform = translate;
     }
+  }
   d.ghost.style.transform =
     'translate(' +
-    Math.round(d.x - d.dx - d.rects[d.index].left) +
+    Math.round(d.x - d.dx - d.startRect.left) +
     'px,' +
-    Math.round(d.y - d.dy - d.rects[d.index].top - 2) +
+    Math.round(d.y - d.dy - d.startRect.top - 2) +
     'px) scale(1.01)';
   d.ghost.classList.toggle('sort-invalid', !d.valid);
   d.frame = requestAnimationFrame(sortTick);
@@ -8845,7 +9484,7 @@ async function finishSort(commit) {
   d.ghost.remove();
   d.item.draggable = d.originalDraggable;
   d.item.classList.remove('sort-source');
-  for (const x of d.items) {
+  for (const x of d.virtual ? d.virtual.nodes.values() : d.items) {
     x.classList.remove('sort-peer');
     x.style.transform = '';
   }
@@ -8856,15 +9495,18 @@ async function finishSort(commit) {
   if (!commit || target === index) {
     lock(false);
     d.handle.focus({ preventScroll: true });
+    scheduleVirtualSessionWindows();
     updateStatus();
     return;
   }
-  const ids = d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
+  const ids = d.virtual ? d.virtual.rows.map((x) => x.id) : d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
     moved = ids.splice(index, 1)[0];
   ids.splice(target, 0, moved);
-  const reference = d.items[target];
-  if (target > index) d.parent.insertBefore(d.item, reference.nextSibling);
-  else d.parent.insertBefore(d.item, reference);
+  if (!d.virtual) {
+    const reference = d.items[target];
+    if (target > index) d.parent.insertBefore(d.item, reference.nextSibling);
+    else d.parent.insertBefore(d.item, reference);
+  }
   list.inert = true;
   try {
     const next = await api('change', {
@@ -8895,8 +9537,7 @@ async function finishSort(commit) {
       lock(false);
       const q = d.kind === 'group' ? '.g[data-group]' : '.row[data-chat]',
         k = d.kind === 'group' ? 'group' : 'chat';
-      [...list.querySelectorAll(q)]
-        .find((x) => x.dataset[k] === moved)
+      (d.virtual ? locateSessionRow(moved, d.y - list.getBoundingClientRect().top) : [...list.querySelectorAll(q)].find((x) => x.dataset[k] === moved))
         ?.querySelector('.sort-grip')
         ?.focus({ preventScroll: true });
     }
@@ -8937,6 +9578,7 @@ function drawRow(wrap, g, c, index, length, groups) {
   };
   row.ondragend = () => {
     drag = null;
+    scheduleVirtualSessionWindows();
     document.querySelectorAll('.drop').forEach((n) => n.classList.remove('drop'));
   };
   let check = null;
@@ -8988,7 +9630,158 @@ function drawRow(wrap, g, c, index, length, groups) {
     };
   }
   wrap.append(row);
+  return row;
 }
+const virtualSessionThreshold = 200,
+  virtualSessionOverscan = 12;
+const virtualSessionGroups = new Map(),
+  virtualSessionTargets = new Map();
+let virtualSessionFrame = 0;
+function resetVirtualSessionWindows() {
+  if (virtualSessionFrame) cancelAnimationFrame(virtualSessionFrame);
+  virtualSessionFrame = 0;
+  virtualSessionGroups.clear();
+  virtualSessionTargets.clear();
+}
+function virtualSessionStride() {
+  const style = getComputedStyle(document.documentElement);
+  return (
+    parseFloat(style.getPropertyValue('--virtual-row-height')) +
+    parseFloat(style.getPropertyValue('--virtual-row-gap'))
+  );
+}
+function registerVirtualSessionGroup(wrap, head, g, rows, groups) {
+  wrap.dataset.virtual = 'true';
+  wrap.dataset.logicalRows = String(rows.length);
+  const group = { wrap, head, g, rows, groups, nodes: new Map(), spacers: new Map(), signature: '' };
+  virtualSessionGroups.set(wrap, group);
+  rows.forEach((row, i) => virtualSessionTargets.set(row.id, { group, index: i }));
+  materializeVirtualSessionRows(group, [], virtualSessionStride());
+}
+function materializeVirtualSessionRows(group, indices, stride) {
+  const signature = stride + ':' + indices.join(',');
+  if (group.signature === signature) return false;
+  group.signature = signature;
+  const { wrap, head, nodes, spacers, rows, g, groups } = group;
+  const needed = new Set(indices);
+  for (const [i, node] of nodes) {
+    if (!needed.has(i)) {
+      node.remove();
+      nodes.delete(i);
+    }
+  }
+  const ordered = [], gaps = new Set();
+  function gap(from, end) {
+    if (end <= from) return;
+    const key = from + ':' + end;
+    gaps.add(key);
+    let node = spacers.get(key);
+    if (!node) {
+      node = tag('div', 'virtual-spacer');
+      node.setAttribute('aria-hidden', 'true');
+      spacers.set(key, node);
+    }
+    node.style.height = (end - from) * stride + 'px';
+    ordered.push(node);
+  }
+  let cursor = 0;
+  for (const i of indices) {
+    gap(cursor, i);
+    let node = nodes.get(i);
+    if (!node) {
+      node = drawRow(document.createDocumentFragment(), g, rows[i], i, rows.length, groups);
+      node.dataset.virtualIndex = String(i);
+      nodes.set(i, node);
+    }
+    ordered.push(node);
+    cursor = i + 1;
+  }
+  gap(cursor, rows.length);
+  for (const [key, node] of spacers) {
+    if (!gaps.has(key)) {
+      node.remove();
+      spacers.delete(key);
+    }
+  }
+  // Preserve the overlapping nodes (including keyboard focus and drag source), rather than replacing the list.
+  let anchor = head.nextSibling;
+  for (const child of ordered) {
+    if (child === anchor) anchor = anchor.nextSibling;
+    else wrap.insertBefore(child, anchor);
+  }
+  return true;
+}
+function syncVirtualSessionWindows(redrawFlow = true, duringSort = false) {
+  if (!virtualSessionGroups.size || (sortDrag && !duringSort)) return false;
+  const viewport = list.getBoundingClientRect(), stride = virtualSessionStride();
+  const top = viewport.top, bottom = viewport.bottom;
+  if (!(stride > 0) || bottom <= top) return false;
+  const focused = document.activeElement?.closest('.row[data-virtual-index]');
+  const trigger = (groupMenu?.trigger || choice?.trigger)?.closest('.row[data-virtual-index]');
+  // Read all geometry together before writing any rows to avoid reflow for each group.
+  const regions = [...virtualSessionGroups.values()].map((group) => ({
+    group,
+    origin: group.head.getBoundingClientRect().bottom,
+  }));
+  let changed = false;
+  for (const { group, origin } of regions) {
+    const { wrap, rows } = group, n = rows.length;
+    const lo = Math.max(0, Math.min(n, Math.floor((top - origin) / stride) - virtualSessionOverscan));
+    const hi = Math.max(0, Math.min(n, Math.ceil((bottom - origin) / stride) + virtualSessionOverscan));
+    const indices = new Set();
+    for (let i = lo; i < hi; i++) indices.add(i);
+    for (const row of [focused, trigger, sortDrag?.item]) {
+      if (row?.parentElement === wrap && row.dataset.virtualIndex !== undefined)
+        indices.add(Number(row.dataset.virtualIndex));
+    }
+    if (drag?.bot === current) {
+      const source = virtualSessionTargets.get(drag.chat);
+      if (source?.group === group) indices.add(source.index);
+    }
+    if (materializeVirtualSessionRows(group, [...indices].sort((a, b) => a - b), stride)) changed = true;
+  }
+  if (changed && redrawFlow && !sortDrag) syncFlowLines();
+  return changed;
+}
+function scheduleVirtualSessionWindows() {
+  if (!virtualSessionGroups.size || virtualSessionFrame || sortDrag) return;
+  virtualSessionFrame = requestAnimationFrame(() => {
+    virtualSessionFrame = 0;
+    syncVirtualSessionWindows();
+  });
+}
+function locateSessionRow(chat, offset = 0) {
+  const virtual = virtualSessionTargets.get(chat);
+  if (virtual && !virtual.group.nodes.has(virtual.index)) {
+    const start = virtual.group.head.getBoundingClientRect().bottom;
+    list.scrollTop += start - list.getBoundingClientRect().top + virtual.index * virtualSessionStride() - offset;
+    syncVirtualSessionWindows();
+  }
+  return virtual?.group.nodes.get(virtual.index) ||
+    [...list.querySelectorAll('.row[data-chat]')].find((row) => row.dataset.chat === chat);
+}
+function virtualSessionGroup(wrap) {
+  return virtualSessionGroups.get(wrap);
+}
+list.addEventListener('focusin', scheduleVirtualSessionWindows);
+// Tab from a retained offscreen row must not skip the unmounted sessions in between.
+list.addEventListener('keydown', (e) => {
+  if (e.key !== 'Tab' || e.defaultPrevented || busy || sortDrag) return;
+  const row = e.target.closest('.row[data-virtual-index]'), group = row && virtualSessionGroup(row.parentElement);
+  if (!group) return;
+  const index = Number(row.dataset.virtualIndex),
+    adjacent = index + (e.shiftKey ? -1 : 1),
+    controls = (node) => [...node.querySelectorAll('button:not(:disabled),input:not(:disabled)')];
+  if (adjacent < 0 || adjacent >= group.rows.length || group.nodes.has(adjacent)) return;
+  const here = controls(row);
+  if (e.target !== (e.shiftKey ? here[0] : here.at(-1))) return;
+  const next = locateSessionRow(group.rows[adjacent].id, Math.max(60, virtualSessionStride()));
+  if (!next) return;
+  const there = controls(next);
+  (e.shiftKey ? there.at(-1) : there[0])?.focus();
+  e.preventDefault();
+});
+window.addEventListener('resize', scheduleVirtualSessionWindows, { passive: true });
 function stopAbout() {
   if (aboutCleanup) {
     aboutCleanup();
@@ -9293,7 +10086,7 @@ function drawAbout() {
   stage.setAttribute('role', 'img');
   stage.setAttribute('aria-label', text);
   stage.append(tag('div', 'about-plain', text));
-  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.3.10"));
+  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.4.0"));
   const edit = tag('div', 'about-editor');
   if (aboutEditing) {
     const input = tag('input', 'about-input');
@@ -9843,6 +10636,600 @@ setInterval(() => {
   bridgePollTick++;
   if (settingsMode === 'bridge' || bridgeInfo?.enabled || bridgePollTick % 10 === 0) refreshBridgeInfo();
 }, 3000);
+const workshopMoodNames = { idle: '空闲', busy: '运行中', waiting: '等你', sleep: '睡眠' };
+const workshopActionNames = { wave: '招手', point: '指向', book: '看书', sit: '坐下', blink: '眨眼', happy: '开心', thinking: '思考' };
+
+function mountPetWorkshopPreview(host, pack, ownerLive) {
+  const stage = tag('div', 'pet-workshop-stage'),
+    image = petPackPreview(pack),
+    moods = tag('div', 'pet-workshop-modes'),
+    actions = tag('div', 'pet-workshop-actions');
+  const player = { timer: null, generation: 0, playing: false, reduced: motionMedia.matches };
+  let mood = 'idle',
+    action = '',
+    frame = pack.preview,
+    disposed = false;
+  const live = () => !disposed && ownerLive() && image.isConnected && !document.hidden && !pendingBot;
+  const show = (id) => {
+    if (!live() || frame === id) return;
+    const source = packFrameSource(pack, id);
+    if (!source) return;
+    frame = id;
+    image.src = source;
+    stage.dataset.previewFrame = id;
+  };
+  const updateButtons = () => {
+    stage.dataset.previewMood = mood;
+    stage.dataset.previewAction = action;
+    for (const b of moods.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(b.dataset.mood === mood));
+    for (const b of actions.querySelectorAll('button'))
+      b.setAttribute('aria-pressed', String(b.dataset.action === action));
+  };
+  const playMood = () => {
+    action = '';
+    player.reduced = motionMedia.matches;
+    updateButtons();
+    if (
+      !playPetSequence(player, {
+        pack,
+        name: mood,
+        maxLoops: 2,
+        isLive: live,
+        showFrame: show,
+      })
+    )
+      show(pack.gaze?.center || pack.preview);
+  };
+  const playAction = (name) => {
+    if (!live()) return;
+    action = name;
+    player.reduced = motionMedia.matches;
+    updateButtons();
+    if (
+      !playPetSequence(player, {
+        pack,
+        name,
+        oneShot: true,
+        isLive: live,
+        showFrame: show,
+        onFinish: playMood,
+      })
+    )
+      playMood();
+  };
+  stage.dataset.previewFrame = frame;
+  stage.append(image);
+  moods.setAttribute('role', 'group');
+  moods.setAttribute('aria-label', '预览宠物状态');
+  for (const [key, label] of Object.entries(workshopMoodNames)) {
+    const button = btn(
+      label,
+      () => {
+        mood = key;
+        playMood();
+      },
+      '',
+      '预览' + label,
+    );
+    button.dataset.mood = key;
+    moods.append(button);
+  }
+  actions.setAttribute('role', 'group');
+  actions.setAttribute('aria-label', '预览点击动作');
+  for (const name of pack.clickActions || []) {
+    if (!pack.animations?.[name]) continue;
+    const label = workshopActionNames[name] || name;
+    const button = btn(label, () => playAction(name), '', '预览动作 ' + label);
+    button.dataset.action = name;
+    actions.append(button);
+  }
+  host.append(stage, moods);
+  if (actions.children.length) host.append(tag('div', 'pet-workshop-caption', '点击动作'), actions);
+  playMood();
+  return {
+    pause() {
+      stopPetSequence(player);
+      action = '';
+    },
+    resume() {
+      if (live()) playMood();
+    },
+    dispose() {
+      disposed = true;
+      stopPetSequence(player);
+      image.removeAttribute('src');
+    },
+  };
+}
+let petWorkshop = null;
+let workshopImportQueue = Promise.resolve();
+
+function workshopLive(s) {
+  return (
+    petWorkshop === s &&
+    s.page.isConnected &&
+    settingsMode === 'petWorkshop' &&
+    s.bot === current &&
+    s.ticket === serial &&
+    s.source === view &&
+    !pendingBot
+  );
+}
+
+function closePetWorkshop() {
+  const s = petWorkshop;
+  if (!s) return;
+  petWorkshop = null;
+  s.previewPlayer?.dispose();
+  s.previewPlayer = null;
+  s.preview = null;
+  s.items = [];
+}
+
+function workshopMessage(s, message = '', error = false) {
+  if (!workshopLive(s)) return;
+  s.notice.textContent = message;
+  s.notice.classList.toggle('err', error);
+}
+
+function workshopBusy(s, value) {
+  s.mutating = value;
+  if (!workshopLive(s)) return;
+  for (const element of s.page.querySelectorAll('[data-workshop-mutation]')) {
+    element.disabled = value || element.dataset.workshopUnavailable === 'true';
+  }
+  s.input.disabled = value;
+}
+
+function workshopMutationButton(s, title, run, cls = 'action', unavailable = false) {
+  const button = btn(title, run, cls, title);
+  button.dataset.workshopMutation = 'true';
+  button.dataset.workshopUnavailable = String(unavailable);
+  button.disabled = s.mutating || unavailable;
+  return button;
+}
+
+function renderWorkshopCards(s) {
+  if (!workshopLive(s)) return;
+  if (document.hidden) {
+    s.cardsDirty = true;
+    return;
+  }
+  s.cardsDirty = false;
+  const selected = prefs.selectedPetId || 'classic';
+  const loadingEmpty = s.listLoading && !s.items.length;
+  const errorEmpty = s.listError && !s.items.length;
+  if (
+    s.renderedItems === s.items &&
+    s.renderedSelection === selected &&
+    s.renderedLoading === loadingEmpty &&
+    s.renderedError === errorEmpty
+  ) {
+    // Changing the preview must not rebuild or re-decode the library thumbnails.
+    for (const card of s.cards.querySelectorAll('[data-pet-id]')) {
+      card.setAttribute(
+        'aria-pressed',
+        String(s.preview?.pack.id === card.dataset.petId && !s.preview.token),
+      );
+      card.disabled = s.mutating;
+    }
+    return;
+  }
+  s.renderedItems = s.items;
+  s.renderedSelection = selected;
+  s.renderedLoading = loadingEmpty;
+  s.renderedError = errorEmpty;
+  const display = (id, name, source) => {
+    const card = btn('', () => chooseWorkshopPreview(s, id), 'pet-workshop-card', '预览 ' + name);
+    card.dataset.petId = id;
+    card.dataset.currentPet = String(selected === id);
+    card.dataset.workshopMutation = 'true';
+    card.disabled = s.mutating;
+    card.setAttribute('aria-pressed', String(s.preview?.pack.id === id && !s.preview.token));
+    const art = tag('span', 'pet-workshop-card-art'),
+      image = petPackImage(source, true);
+    art.append(image);
+    card.append(art, tag('span', 'pet-workshop-card-name', name));
+    if (selected === id) card.append(tag('span', 'pet-workshop-badge', '当前使用'));
+    return card;
+  };
+  const builtIns = tag('div', 'pet-workshop-grid');
+  for (const pack of builtInPetPacks)
+    builtIns.append(display(pack.id, pack.displayName, packFrameSource(pack, pack.preview)));
+  const local = tag('div', 'pet-workshop-grid');
+  for (const meta of s.items) local.append(display(meta.id, meta.displayName, meta.preview));
+  const count = s.limits ? ` ${s.items.length}/${s.limits.maxPacks}` : '';
+  s.cards.replaceChildren(tag('h3', '', '内置宠物'), builtIns, tag('h3', '', '我的宠物' + count));
+  if (s.items.length) s.cards.append(local);
+  else if (s.listError)
+    s.cards.append(
+      tag('p', 'help', '无法读取自定义宠物。'),
+      btn('重试', () => refreshPetWorkshop(s), 'action'),
+    );
+  else s.cards.append(tag('p', 'help', s.listLoading ? '正在加载…' : '还没有自定义宠物'));
+}
+
+async function refreshPetWorkshop(s) {
+  const request = ++s.listRequest;
+  s.listLoading = true;
+  s.listError = false;
+  renderWorkshopCards(s);
+  try {
+    const result = await api('petWorkshopList', {});
+    if (!workshopLive(s) || request !== s.listRequest) return;
+    s.items = Array.isArray(result?.items) ? result.items : [];
+    s.limits = result?.limits || null;
+  } catch (e) {
+    if (workshopLive(s) && request === s.listRequest) {
+      s.listError = true;
+      workshopMessage(s, e.message || '宠物列表加载失败', true);
+    }
+  } finally {
+    if (workshopLive(s) && request === s.listRequest) {
+      s.listLoading = false;
+      renderWorkshopCards(s);
+    }
+  }
+}
+
+function clearWorkshopPreviewPlayer(s) {
+  s.previewPlayer?.dispose();
+  s.previewPlayer = null;
+}
+
+function renderWorkshopPreview(s) {
+  clearWorkshopPreviewPlayer(s);
+  if (!workshopLive(s)) return;
+  if (document.hidden) {
+    s.previewDirty = true;
+    return;
+  }
+  s.previewDirty = false;
+  s.previewHost.replaceChildren();
+  if (s.previewLoading) {
+    s.previewHost.append(tag('p', 'help', '正在准备预览…'));
+    return;
+  }
+  const preview = s.preview;
+  if (!preview) {
+    s.previewHost.append(tag('p', 'help', '选择一只宠物，查看状态与点击动作。'));
+    return;
+  }
+  const { pack, token } = preview;
+  const currentPet = (prefs.selectedPetId || 'classic') === pack.id;
+  const title = tag('div', 'pet-workshop-preview-head');
+  title.append(
+    tag('strong', '', pack.displayName),
+    tag('span', 'pet-workshop-badge', token ? '待确认导入' : currentPet ? '当前使用' : '预览'),
+  );
+  const content = tag('div', 'pet-workshop-preview-content');
+  const controls = tag('div', 'pet-workshop-buttons');
+  s.previewHost.append(title, content, controls);
+  s.previewPlayer = mountPetWorkshopPreview(content, pack, () => workshopLive(s) && s.preview === preview);
+  if (token) {
+    controls.append(
+      workshopMutationButton(s, '确认导入', () => applyWorkshopImport(s, preview), 'primary'),
+      workshopMutationButton(s, '放弃', () => {
+        s.preview = null;
+        renderWorkshopPreview(s);
+        renderWorkshopCards(s);
+        workshopMessage(s, '未写入任何宠物。');
+      }),
+    );
+    return;
+  }
+  controls.append(
+    workshopMutationButton(
+      s,
+      currentPet ? '正在使用' : '设为当前',
+      () => useWorkshopPreview(s, preview),
+      'primary',
+      currentPet,
+    ),
+  );
+  if (isCustomPetId(pack.id)) {
+    controls.append(workshopMutationButton(s, '导出', () => exportWorkshopPet(s, preview)));
+    let armed = false;
+    const remove = workshopMutationButton(
+      s,
+      currentPet ? '当前宠物不可删除' : '删除',
+      () => {
+        if (!armed) {
+          armed = true;
+          remove.textContent = '确认删除';
+          remove.setAttribute('aria-label', '确认删除 ' + pack.displayName);
+          return;
+        }
+        removeWorkshopPet(s, preview);
+      },
+      'pet-workshop-remove',
+      currentPet,
+    );
+    controls.append(remove);
+  }
+}
+
+async function chooseWorkshopPreview(s, id) {
+  if (!workshopLive(s) || s.mutating) return;
+  if (s.preview?.pack.id === id && !s.preview.token) return;
+  const request = ++s.previewRequest;
+  s.preview = null;
+  s.previewLoading = true;
+  renderWorkshopPreview(s);
+  renderWorkshopCards(s);
+  workshopMessage(s);
+  try {
+    const pack = await getWorkshopPetPack(id);
+    if (!workshopLive(s) || request !== s.previewRequest) return;
+    s.preview = { pack };
+  } catch (e) {
+    if (workshopLive(s) && request === s.previewRequest)
+      workshopMessage(s, e.message || '宠物预览失败', true);
+  } finally {
+    if (workshopLive(s) && request === s.previewRequest) {
+      s.previewLoading = false;
+      renderWorkshopPreview(s);
+      renderWorkshopCards(s);
+    }
+  }
+}
+
+// Structural validation is done in the worker; this second pass rejects images
+// the browser cannot actually decode. One image at a time, released after use.
+async function validateWorkshopImages(pack, limits, active, progress) {
+  const sources = [...new Set(Object.keys(pack.frames || {}).map((id) => packFrameSource(pack, id)))];
+  if (!sources.length || sources.some((source) => !source)) throw Error('宠物图片格式无效');
+  let size = '';
+  for (let i = 0; i < sources.length; i++) {
+    if (!active()) throw Error('预览已取消，请重新选择文件');
+    const image = new Image();
+    image.decoding = 'async';
+    let timer = null;
+    try {
+      const decoded = new Promise((resolve, reject) => {
+        if (typeof image.decode === 'function') {
+          image.src = sources[i];
+          image.decode().then(resolve, reject);
+        } else {
+          image.onload = resolve;
+          image.onerror = reject;
+          image.src = sources[i];
+        }
+      });
+      const deadline = new Promise((_, reject) => {
+        timer = setTimeout(() => reject(Error('图片解码超时')), 5000);
+      });
+      await Promise.race([decoded, deadline]);
+      const dimensions = `${image.naturalWidth}x${image.naturalHeight}`;
+      const maxDimension = limits?.maxDimension || 512;
+      if (
+        !image.naturalWidth ||
+        !image.naturalHeight ||
+        image.naturalWidth > maxDimension ||
+        image.naturalHeight > maxDimension ||
+        (size && dimensions !== size)
+      )
+        throw Error('宠物图片尺寸不一致或超限');
+      size = dimensions;
+    } finally {
+      clearTimeout(timer);
+      image.onload = image.onerror = null;
+      image.removeAttribute('src');
+    }
+    if (!active()) throw Error('预览已取消，请重新选择文件');
+    if (i === sources.length - 1 || i % 8 === 7) progress(i + 1, sources.length);
+  }
+}
+
+async function previewWorkshopFile(s, file) {
+  if (!workshopLive(s) || s.mutating || !file) return;
+  const limit = s.limits?.maxImportChars || 900000;
+  if (!file.name.toLowerCase().endsWith('.orcapet.json') || file.size > limit * 4) {
+    workshopMessage(s, '请选择未超限的 .orcapet.json 宠物包。', true);
+    return;
+  }
+  const request = ++s.previewRequest;
+  const active = () => workshopLive(s) && request === s.previewRequest && !document.hidden;
+  s.preview = null;
+  s.previewLoading = true;
+  renderWorkshopPreview(s);
+  renderWorkshopCards(s);
+  workshopMessage(s, '正在校验宠物包…');
+  try {
+    const text = await file.text();
+    if (!active()) return;
+    if (text.length > limit) throw Error('宠物包超过导入大小限制');
+    // The worker permits only one outstanding preview token. Serialize requests
+    // so a slow earlier import cannot invalidate the most recent visible draft.
+    const pending = workshopImportQueue.then(() =>
+      active() ? api('petWorkshopPreviewImport', { text }) : null,
+    );
+    workshopImportQueue = pending.then(
+      () => {},
+      () => {},
+    );
+    const result = await pending;
+    if (!active()) return;
+    if (!result?.token || !isCustomPetId(result.pack?.id) || result.meta?.id !== result.pack.id)
+      throw Error('宠物预览返回无效');
+    await validateWorkshopImages(result.pack, s.limits, active, (done, total) => {
+      workshopMessage(s, `正在校验图片 ${done}/${total}`);
+    });
+    if (!active()) return;
+    s.preview = { pack: result.pack, meta: result.meta, token: result.token };
+    workshopMessage(s, '校验通过，尚未写入。');
+  } catch (e) {
+    if (workshopLive(s) && request === s.previewRequest)
+      workshopMessage(s, e.message || '导入校验失败', true);
+  } finally {
+    if (workshopLive(s) && request === s.previewRequest) {
+      if (document.hidden && !s.preview) workshopMessage(s, '预览已暂停，请重新选择文件。');
+      s.previewLoading = false;
+      renderWorkshopPreview(s);
+      renderWorkshopCards(s);
+    }
+  }
+}
+
+async function applyWorkshopImport(s, preview) {
+  if (!workshopLive(s) || s.mutating || s.preview !== preview || !preview.token) return;
+  workshopBusy(s, true);
+  try {
+    const result = await api('petWorkshopApplyImport', { token: preview.token });
+    if (!workshopLive(s)) return;
+    if (!result?.ok || result.id !== preview.pack.id) throw Error('导入结果无效');
+    s.preview = { pack: preview.pack, meta: result.meta };
+    workshopMessage(s, '宠物已导入。可设为当前，或继续查看。');
+    renderWorkshopPreview(s);
+    await refreshPetWorkshop(s);
+  } catch (e) {
+    if (workshopLive(s)) workshopMessage(s, e.message || '导入失败，请重新预览', true);
+  } finally {
+    if (workshopLive(s)) workshopBusy(s, false);
+  }
+}
+
+async function useWorkshopPreview(s, preview) {
+  if (!workshopLive(s) || s.mutating || s.preview !== preview || preview.token) return;
+  workshopBusy(s, true);
+  try {
+    if (await selectPetPack(preview.pack.id, false)) {
+      rememberSelectedCustomPet(preview.pack);
+      if (workshopLive(s)) {
+        workshopMessage(s, '已设为当前宠物。');
+        renderWorkshopCards(s);
+        renderWorkshopPreview(s);
+      }
+    }
+  } finally {
+    if (workshopLive(s)) workshopBusy(s, false);
+  }
+}
+
+async function removeWorkshopPet(s, preview) {
+  const id = preview.pack.id;
+  if (
+    !workshopLive(s) ||
+    s.mutating ||
+    s.preview !== preview ||
+    !isCustomPetId(id) ||
+    prefs.selectedPetId === id
+  )
+    return;
+  workshopBusy(s, true);
+  try {
+    const result = await api('petWorkshopRemove', { id });
+    if (!workshopLive(s)) return;
+    if (!result?.ok) throw Error('删除失败');
+    s.preview = null;
+    renderWorkshopPreview(s);
+    workshopMessage(s, '宠物已删除。');
+    await refreshPetWorkshop(s);
+  } catch (e) {
+    if (workshopLive(s)) workshopMessage(s, e.message || '删除失败', true);
+  } finally {
+    if (workshopLive(s)) workshopBusy(s, false);
+  }
+}
+
+async function exportWorkshopPet(s, preview) {
+  const id = preview.pack.id;
+  if (!workshopLive(s) || s.mutating || s.preview !== preview || !isCustomPetId(id)) return;
+  workshopBusy(s, true);
+  try {
+    const result = await api('petWorkshopExport', { id });
+    if (!workshopLive(s)) return;
+    if (typeof result?.text !== 'string') throw Error('导出结果无效');
+    if (!window.orca.files?.saveAs) throw Error('当前环境不支持文件保存');
+    const saved = await window.orca.files.saveAs({
+      suggestedName: id + '.orcapet.json',
+      mimeType: 'application/json',
+      data: result.text,
+    });
+    if (workshopLive(s) && saved?.status === 'saved') workshopMessage(s, '宠物包已导出。');
+  } catch (e) {
+    if (workshopLive(s)) workshopMessage(s, e.message || '导出失败', true);
+  } finally {
+    if (workshopLive(s)) workshopBusy(s, false);
+  }
+}
+
+function drawPetWorkshop(page) {
+  closePetWorkshop();
+  const section = tag('section', 'pet-workshop'),
+    cards = tag('div', 'pet-workshop-library'),
+    previewHost = tag('div', 'pet-workshop-preview'),
+    notice = tag('p', 'pet-workshop-notice'),
+    input = tag('input');
+  const s = {
+    page,
+    bot: current,
+    ticket: serial,
+    source: view,
+    items: [],
+    limits: null,
+    preview: null,
+    previewPlayer: null,
+    previewRequest: 0,
+    listRequest: 0,
+    previewLoading: false,
+    listLoading: false,
+    listError: false,
+    mutating: false,
+    cardsDirty: false,
+    previewDirty: false,
+    cards,
+    previewHost,
+    notice,
+    input,
+  };
+  petWorkshop = s;
+  input.type = 'file';
+  input.accept = '.orcapet.json,application/json';
+  input.hidden = true;
+  input.setAttribute('aria-label', '选择宠物包文件');
+  input.onchange = () => {
+    const file = input.files?.[0];
+    input.value = '';
+    previewWorkshopFile(s, file);
+  };
+  const top = tag('div', 'pet-workshop-top');
+  top.append(
+    tag('span', 'help', '本地宠物包 · 先预览再导入'),
+    workshopMutationButton(s, '导入宠物', () => input.click(), 'primary'),
+  );
+  notice.setAttribute('role', 'status');
+  notice.setAttribute('aria-live', 'polite');
+  section.append(top, input, notice, cards, previewHost);
+  page.append(section);
+  renderWorkshopPreview(s);
+  refreshPetWorkshop(s);
+}
+
+const workshopLifecycle = new MutationObserver(() => {
+  if (petWorkshop && !workshopLive(petWorkshop)) closePetWorkshop();
+});
+workshopLifecycle.observe(list, { childList: true });
+workshopLifecycle.observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-secondary', 'data-navigating'],
+});
+
+document.addEventListener('visibilitychange', () => {
+  const s = petWorkshop;
+  if (!s || !workshopLive(s)) return;
+  if (document.hidden) s.previewPlayer?.pause();
+  else {
+    if (s.cardsDirty) renderWorkshopCards(s);
+    if (s.previewDirty) renderWorkshopPreview(s);
+    else s.previewPlayer?.resume();
+  }
+});
+motionMedia.addEventListener?.('change', () => {
+  const s = petWorkshop;
+  if (s && workshopLive(s) && !document.hidden) s.previewPlayer?.resume();
+});
 function settingsPage() {
   const page = tag('section', 'settings-page');
   list.append(page);
@@ -9860,7 +11247,7 @@ function settingsPage() {
         } else {
           guardedExit(
             () => {
-              settingsMode = 'main';
+              settingsMode = settingsMode === 'petWorkshop' ? 'avatar' : 'main';
               dataText = '';
               importPreview = null;
               draw();
@@ -9882,9 +11269,11 @@ function settingsPage() {
             ? '分组外观'
             : settingsMode === 'avatar'
               ? '机器人形象'
-              : settingsMode === 'bridge'
-                ? '主聊天操控'
-                : '设置',
+              : settingsMode === 'petWorkshop'
+                ? '宠物工坊'
+                : settingsMode === 'bridge'
+                  ? '主聊天操控'
+                  : '设置',
     ),
   );
   page.append(head);
@@ -9897,9 +11286,13 @@ function settingsPage() {
     refreshBridgeInfo();
     return;
   }
+  if (settingsMode === 'petWorkshop') {
+    drawPetWorkshop(page);
+    return;
+  }
   if (settingsMode === 'avatar') {
     const config = avatarValue();
-    const selected = selectedPetPack()?.id || 'classic';
+    const selected = prefs.selectedPetId || 'classic';
     const packChoices = tag('div', 'pet-pack-choices');
     packChoices.setAttribute('role', 'group');
     packChoices.setAttribute('aria-label', '选择机器人形象');
@@ -9919,7 +11312,31 @@ function settingsPage() {
       classicImage ? icon(classicImage) : $('pixel-robot').querySelector('svg').cloneNode(true),
     );
     for (const pack of builtInPetPacks) addPetChoice(pack.id, pack.displayName, petPackPreview(pack));
+    if (isCustomPetId(selected)) {
+      const pack = selectedCustomPetPack();
+      addPetChoice(
+        selected,
+        pack?.displayName || '当前自定义宠物',
+        pack ? petPackPreview(pack) : tag('span', '', '…'),
+      );
+      if (!pack) requestSelectedCustomPet();
+    }
     page.append(packChoices);
+    page.append(
+      btn(
+        '宠物工坊',
+        () => {
+          settingsMode = 'petWorkshop';
+          draw();
+        },
+        'action pet-workshop-entry',
+        '打开宠物工坊',
+      ),
+    );
+    if (isCustomPetId(selected) && selectedCustomPet.error && !selectedCustomPetPack()) {
+      page.append(tag('p', 'help', selectedCustomPet.error));
+      page.append(btn('重试加载', () => requestSelectedCustomPet(true), 'action'));
+    }
     if (selected !== 'classic') {
       page.append(tag('p', 'help', '动态形象随会话状态变化。经典自定义图片仍保留，随时可切回。'));
       return;
@@ -10411,6 +11828,7 @@ function renderPanel() {
   drawBots();
   drawUndo();
   stopAbout();
+  resetVirtualSessionWindows();
   list.replaceChildren();
   editor.replaceChildren();
   if (!view) return;
@@ -10452,13 +11870,15 @@ function renderPanel() {
   const s = view.state,
     links = new Map(s.links.map((l) => [l.chat, l.group]));
   let gs = s.groups.slice();
-  const ordinary = visibleChats().filter((c) => !c.home);
+  const visible = visibleChats(), ordinary = visible.filter((c) => !c.home), byGroup = new Map();
+  for (const c of ordinary) {
+    const gid = links.get(c.id) || null;
+    if (!byGroup.has(gid)) byGroup.set(gid, []);
+    byGroup.get(gid).push(c);
+  }
   if (prefs.groupSort === 'recent') {
     const latest = (g) =>
-      Math.max(
-        0,
-        ...ordinary.filter((c) => (links.get(c.id) || null) === g.id).map((c) => c.lastActivityAt || 0),
-      );
+      (byGroup.get(g.id) || []).reduce((maximum, c) => Math.max(maximum, c.lastActivityAt || 0), 0);
     gs.sort((a, b) => latest(b) - latest(a));
   }
   gs.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
@@ -10466,7 +11886,7 @@ function renderPanel() {
     ...g,
     fold: prefs.rememberFold ? g.fold : (localFold.get(g.id ?? '_none') ?? false),
   }));
-  for (const h of visibleChats().filter((c) => c.home)) drawHome(h);
+  for (const h of visible.filter((c) => c.home)) drawHome(h);
   drawWaiting();
   if (organizing) drawBulk(groups);
   for (const g of groups) {
@@ -10484,10 +11904,7 @@ function renderPanel() {
         wrap.style.setProperty('--custom-color', g.color);
       }
     }
-    const rows = orderedRows(
-      ordinary.filter((c) => (links.get(c.id) || null) === g.id),
-      g,
-    );
+    const rows = orderedRows(byGroup.get(g.id) || [], g);
     const h = tag('div', 'ghead'),
       fold = btn('', () => toggleFold(g), 'fold', (g.fold ? '▸ ' : '▾ ') + g.name);
     fold.removeAttribute('title');
@@ -10503,7 +11920,7 @@ function renderPanel() {
       pin.append(icon('pin'));
       h.append(pin);
     }
-    const latestChat = rows.slice().sort(recent)[0],
+    const latestChat = rows.reduce((latest, c) => !latest || recent(c, latest) < 0 ? c : latest, null),
       latest = latestChat?.lastActivityAt || 0;
     if (g.fold) {
       if (latestChat) {
@@ -10556,13 +11973,15 @@ function renderPanel() {
     };
     if (!g.fold) {
       if (!rows.length) wrap.append(tag('div', 'empty', g.id ? '拖会话到这里' : '没有未分组会话'));
-      rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups));
+      if (rows.length >= virtualSessionThreshold) registerVirtualSessionGroup(wrap, h, g, rows, groups);
+      else rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups));
     }
     list.append(wrap);
   }
+  list.scrollTop = keepTop;
+  syncVirtualSessionWindows(false);
   syncGroupIndicators();
   syncFlowLines();
-  list.scrollTop = keepTop;
 }
 let flowLines = (() => {
   try {
@@ -10571,78 +11990,198 @@ let flowLines = (() => {
     return true;
   }
 })();
+const flowMotionLimit = 8;
+const flowRunningRows = new Set(),
+  flowVisibleRows = new Set(),
+  flowGlints = new Map();
+let flowRowOrder = [],
+  flowObserver = null,
+  flowExpiryTimer = null,
+  flowExpirySnapshot = null;
+let flowTreeEnabled = false,
+  flowMotionEnabled = false;
+
+function flowTreeActive() {
+  return (
+    flowLines &&
+    !!view &&
+    !document.hidden &&
+    !pendingBot &&
+    !settingsMode &&
+    !hiddenMode &&
+    !jumpMode &&
+    !reminderMode &&
+    !aboutMode &&
+    !bentoMode &&
+    document.documentElement.dataset.secondary !== 'true' &&
+    document.documentElement.dataset.navigating !== 'true' &&
+    statusFresh()
+  );
+}
+function flowMotionActive() {
+  return flowTreeActive() && !sortDrag && !motionMedia.matches && typeof IntersectionObserver === 'function';
+}
+function clearFlowGlints() {
+  for (const dot of flowGlints.values()) dot.remove();
+  flowGlints.clear();
+}
+function stopFlowObserver() {
+  flowObserver?.disconnect();
+  flowObserver = null;
+  flowVisibleRows.clear();
+  clearFlowGlints();
+}
+function stopFlowExpiry() {
+  if (flowExpiryTimer !== null) clearTimeout(flowExpiryTimer);
+  flowExpiryTimer = null;
+  flowExpirySnapshot = null;
+}
+function resetFlowTree() {
+  stopFlowObserver();
+  stopFlowExpiry();
+  for (const row of flowRunningRows) delete row.dataset.flowRunning;
+  flowRunningRows.clear();
+  flowRowOrder = [];
+}
+
 function setFlowLines(on) {
   flowLines = !!on;
   document.documentElement.dataset.flow = String(flowLines);
   try {
     localStorage.setItem('orca-flow-lines', String(flowLines));
   } catch {}
-  if (flowLines) syncFlowLines();
-  else list.querySelectorAll('.flow-svg').forEach((el) => el.remove());
+  syncFlowLines();
 }
-function syncFlowLines() {
-  document.documentElement.dataset.flow = String(flowLines);
-  if (!list) return;
-  list.querySelectorAll('.flow-svg').forEach((el) => el.remove());
-  if (
-    !flowLines ||
-    !view ||
-    motionMedia.matches ||
-    settingsMode ||
-    hiddenMode ||
-    jumpMode ||
-    reminderMode ||
-    aboutMode ||
-    bentoMode ||
-    sortDrag
-  )
+
+// Browser-native viewport observations avoid synchronous row geometry reads.
+// Keep only eight single glints alive: selected > first per group > other visible rows.
+function selectFlowGlints() {
+  if (!flowMotionActive()) {
+    stopFlowObserver();
     return;
-  const ns = 'http://www.w3.org/2000/svg';
-  let globalIdx = 0;
-  const totalRunning = [...list.querySelectorAll('section.g:not([data-closed=true]) .row[data-chat]')].filter(
-    (r) => statusFor(current, r.dataset.chat)?.state === 'working',
-  ).length;
-  for (const wrap of list.querySelectorAll('section.g')) {
-    if (wrap.dataset.closed === 'true') continue;
-    const rows = [...wrap.querySelectorAll('.row[data-chat]')];
-    if (!rows.length) continue;
-    const running = rows.filter((r) => statusFor(current, r.dataset.chat)?.state === 'working');
-    if (!running.length) continue;
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'flow-svg');
-    svg.setAttribute('aria-hidden', 'true');
-    const first = rows[0];
-    const trunkX = first.offsetLeft - 9;
-    const startY = Math.max(0, first.offsetTop - 3);
-    const rad = 7;
-    running.forEach((row) => {
-      const ty = row.offsetTop + row.offsetHeight / 2;
-      const endX = row.offsetLeft + 1;
-      const d = `M ${trunkX} ${startY} L ${trunkX} ${Math.max(startY, ty - rad)} Q ${trunkX} ${ty} ${trunkX + rad} ${ty} L ${endX} ${ty}`;
-      const delay = -((globalIdx++ * 1.7) / Math.max(2, totalRunning));
-      const addPath = (cls, withDelay = false) => {
-        const p = document.createElementNS(ns, 'path');
-        p.setAttribute('d', d);
-        p.setAttribute('class', cls);
-        if (withDelay) p.style.animationDelay = delay.toFixed(3) + 's';
-        svg.append(p);
-      };
-      addPath('flow-base', false);
-      addPath('flow-tail', true);
-      addPath('flow-mid', true);
-      addPath('flow-head', true);
-    });
-    wrap.append(svg);
+  }
+  const candidates = flowRowOrder.filter((row) => flowVisibleRows.has(row) && flowRunningRows.has(row));
+  const chosen = new Set(),
+    grouped = new Set();
+  const add = (row) => {
+    if (chosen.size >= flowMotionLimit || chosen.has(row)) return;
+    chosen.add(row);
+    grouped.add(row.parentElement);
+  };
+  for (const row of candidates) if (row.classList.contains('selected')) add(row);
+  for (const row of candidates) if (!grouped.has(row.parentElement)) add(row);
+  for (const row of candidates) add(row);
+  for (const [row, dot] of flowGlints) {
+    if (!chosen.has(row)) {
+      dot.remove();
+      flowGlints.delete(row);
+    }
+  }
+  for (const row of chosen) {
+    if (flowGlints.has(row)) continue;
+    const dot = tag('span', 'flow-glint');
+    dot.setAttribute('aria-hidden', 'true');
+    // Stagger by the target identity, not list index, so reorder/scroll does not churn animation.
+    let phase = 0;
+    for (const ch of row.dataset.chat || '') phase = (phase * 31 + ch.charCodeAt(0)) | 0;
+    dot.style.setProperty('--flow-delay', -((phase >>> 0) % 3600) + 'ms');
+    row.append(dot);
+    flowGlints.set(row, dot);
   }
 }
-window.addEventListener(
-  'resize',
-  () => {
-    clearTimeout(window.__flowRsz);
-    window.__flowRsz = setTimeout(syncFlowLines, 120);
-  },
-  { passive: true },
-);
+
+function createFlowObserver() {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      // Queued callbacks from a departed page/disabled observer cannot resurrect animations.
+      if (flowObserver !== observer || !flowMotionActive()) return;
+      for (const entry of entries) {
+        const row = entry.target;
+        if (!flowRunningRows.has(row) || !row.isConnected) continue;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.4) flowVisibleRows.add(row);
+        else flowVisibleRows.delete(row);
+      }
+      selectFlowGlints();
+    },
+    { root: list, threshold: [0.4] },
+  );
+  flowObserver = observer;
+  for (const row of flowRunningRows) observer.observe(row);
+}
+
+// One-shot expiry prevents stale activity from staying animated if a status request hangs.
+// Ordinary updates cancel/replace it; this does not request data or poll.
+function scheduleFlowExpiry() {
+  if (flowExpirySnapshot === statusSnap && flowExpiryTimer !== null) return;
+  stopFlowExpiry();
+  if (!flowRunningRows.size || !statusFresh()) return;
+  flowExpirySnapshot = statusSnap;
+  const snap = statusSnap;
+  flowExpiryTimer = setTimeout(() => {
+    flowExpiryTimer = null;
+    flowExpirySnapshot = null;
+    if (statusSnap === snap) syncFlowLines();
+  }, Math.max(1, snap.at + 90001 - Date.now()));
+}
+
+function syncFlowLines() {
+  const root = document.documentElement;
+  if (root.dataset.flow !== String(flowLines)) root.dataset.flow = String(flowLines);
+  flowTreeEnabled = flowTreeActive();
+  flowMotionEnabled = flowMotionActive();
+  if (!list || !flowTreeEnabled) {
+    resetFlowTree();
+    return;
+  }
+  // Only mounted rows are inspected; virtual windows never make logical rows DOM nodes.
+  const order = [];
+  for (const row of list.querySelectorAll('section.g:not([data-closed=true]) > .row[data-chat]')) {
+    if (statusFor(current, row.dataset.chat)?.state === 'working') order.push(row);
+  }
+  const next = new Set(order);
+  for (const row of flowRunningRows) {
+    if (!next.has(row)) {
+      flowObserver?.unobserve(row);
+      flowVisibleRows.delete(row);
+      const dot = flowGlints.get(row);
+      dot?.remove();
+      flowGlints.delete(row);
+      delete row.dataset.flowRunning;
+      flowRunningRows.delete(row);
+    }
+  }
+  for (const row of order) {
+    if (flowRunningRows.has(row)) continue;
+    flowRunningRows.add(row);
+    row.dataset.flowRunning = 'true';
+    flowObserver?.observe(row);
+  }
+  flowRowOrder = order;
+  if (!flowRunningRows.size) {
+    stopFlowObserver();
+    stopFlowExpiry();
+    return;
+  }
+  scheduleFlowExpiry();
+  if (!flowMotionActive()) {
+    stopFlowObserver();
+    return;
+  }
+  if (!flowObserver) createFlowObserver();
+  selectFlowGlints();
+}
+
+// Modes can change before normal tree/status rendering; stop immediately and
+// release old DOM references. Scrolling itself is handled by the browser observer.
+new MutationObserver(() => {
+  if (flowTreeEnabled !== flowTreeActive() || flowMotionEnabled !== flowMotionActive())
+    syncFlowLines();
+}).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-secondary', 'data-bento', 'data-navigating', 'data-interaction-locked'],
+});
+document.addEventListener('visibilitychange', syncFlowLines);
+motionMedia.addEventListener('change', syncFlowLines);
 (function setupCoolTip() {
   const tip = $('cool-tip');
   if (!tip) return;

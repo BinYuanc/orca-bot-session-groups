@@ -1,0 +1,39 @@
+/* Large groups keep every logical session but materialize only visible rows. */
+:root {
+  --virtual-row-height: 31px;
+  --virtual-row-gap: 1px;
+}
+:root[data-density='comfortable'] {
+  --virtual-row-height: 39px;
+}
+.g[data-virtual='true'] > .row {
+  height: var(--virtual-row-height);
+  min-height: var(--virtual-row-height);
+  max-height: var(--virtual-row-height);
+  margin-block: var(--virtual-row-gap) 0;
+}
+.g[data-virtual='true'] > .virtual-spacer {
+  position: relative;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.g[data-virtual='true'] > .virtual-spacer::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  top: 0;
+  bottom: 0;
+  border-left: 1px solid color-mix(in srgb, var(--group-color) 30%, var(--tree));
+}
+@media (max-width: 320px) {
+  .g[data-virtual='true'] > .virtual-spacer::before {
+    left: 13px;
+  }
+}
+#list:has(> .g[data-virtual='true']) {
+  overflow-anchor: none;
+}

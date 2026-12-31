@@ -1,0 +1,89 @@
+/* A compact second-line relay under the pet, without changing hero/list layout. */
+#waiting-relay {
+  position: absolute;
+  top: 44px;
+  left: var(--panel-pad, 10px);
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  max-width: calc(100% - 2 * var(--panel-pad, 10px));
+  height: 23px;
+  overflow: hidden;
+  color: #813a0c;
+  background: #fff3e3;
+  border: 1px solid #eac59e;
+  border-radius: 7px;
+}
+#waiting-relay[hidden] {
+  display: none;
+}
+#pixel-header #waiting-relay button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 21px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 0;
+  color: inherit;
+  background: transparent;
+  cursor: pointer;
+  font-size: 11px;
+  line-height: 15px;
+  white-space: nowrap;
+}
+#pixel-header #waiting-relay button:focus-visible {
+  outline: 1px solid currentColor;
+  outline-offset: -2px;
+}
+#pixel-header #waiting-relay button:hover {
+  background: #ffe4c7;
+}
+#pixel-header #waiting-relay button:disabled {
+  cursor: default;
+  opacity: 0.65;
+}
+#pixel-header #waiting-relay-open {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+}
+#waiting-relay-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  background: #c86616;
+  border-radius: 50%;
+}
+.waiting-relay-label {
+  flex: none;
+  font-weight: 650;
+}
+#waiting-relay-name {
+  min-width: 0;
+  max-width: 168px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#pixel-header #waiting-relay-dismiss {
+  flex: 0 0 23px;
+  width: 23px;
+  justify-content: center;
+  padding: 0;
+  border-left: 1px solid #ead0b4;
+  font-size: 16px;
+}
+:root.dark #waiting-relay {
+  color: #ffcea0;
+  background: #372b27;
+  border-color: #775034;
+}
+:root.dark #waiting-relay-dot {
+  background: #f4a564;
+}
+:root.dark #pixel-header #waiting-relay button:hover {
+  background: #543927;
+}
+:root.dark #pixel-header #waiting-relay-dismiss {
+  border-left-color: #775034;
+}

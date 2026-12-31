@@ -15,7 +15,7 @@ function settingsPage() {
         } else {
           guardedExit(
             () => {
-              settingsMode = 'main';
+              settingsMode = settingsMode === 'petWorkshop' ? 'avatar' : 'main';
               dataText = '';
               importPreview = null;
               draw();
@@ -37,9 +37,11 @@ function settingsPage() {
             ? '分组外观'
             : settingsMode === 'avatar'
               ? '机器人形象'
-              : settingsMode === 'bridge'
-                ? '主聊天操控'
-                : '设置',
+              : settingsMode === 'petWorkshop'
+                ? '宠物工坊'
+                : settingsMode === 'bridge'
+                  ? '主聊天操控'
+                  : '设置',
     ),
   );
   page.append(head);
@@ -52,9 +54,13 @@ function settingsPage() {
     refreshBridgeInfo();
     return;
   }
+  if (settingsMode === 'petWorkshop') {
+    drawPetWorkshop(page);
+    return;
+  }
   if (settingsMode === 'avatar') {
     const config = avatarValue();
-    const selected = selectedPetPack()?.id || 'classic';
+    const selected = prefs.selectedPetId || 'classic';
     const packChoices = tag('div', 'pet-pack-choices');
     packChoices.setAttribute('role', 'group');
     packChoices.setAttribute('aria-label', '选择机器人形象');
@@ -74,7 +80,31 @@ function settingsPage() {
       classicImage ? icon(classicImage) : $('pixel-robot').querySelector('svg').cloneNode(true),
     );
     for (const pack of builtInPetPacks) addPetChoice(pack.id, pack.displayName, petPackPreview(pack));
+    if (isCustomPetId(selected)) {
+      const pack = selectedCustomPetPack();
+      addPetChoice(
+        selected,
+        pack?.displayName || '当前自定义宠物',
+        pack ? petPackPreview(pack) : tag('span', '', '…'),
+      );
+      if (!pack) requestSelectedCustomPet();
+    }
     page.append(packChoices);
+    page.append(
+      btn(
+        '宠物工坊',
+        () => {
+          settingsMode = 'petWorkshop';
+          draw();
+        },
+        'action pet-workshop-entry',
+        '打开宠物工坊',
+      ),
+    );
+    if (isCustomPetId(selected) && selectedCustomPet.error && !selectedCustomPetPack()) {
+      page.append(tag('p', 'help', selectedCustomPet.error));
+      page.append(btn('重试加载', () => requestSelectedCustomPet(true), 'action'));
+    }
     if (selected !== 'classic') {
       page.append(tag('p', 'help', '动态形象随会话状态变化。经典自定义图片仍保留，随时可切回。'));
       return;

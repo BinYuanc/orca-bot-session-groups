@@ -1,8 +1,30 @@
+// The current snapshot is immutable by convention; all updates replace statusSnap.
+let statusIndexSource = null;
+let statusIndex = new Map();
 function statusFresh() {
-  return !!statusSnap && !statusSnap.failed && Date.now() - statusSnap.at <= 90000;
+  const age = Date.now() - statusSnap?.at;
+  return !!statusSnap && !statusSnap.failed && age >= 0 && age <= 90000 && Array.isArray(statusSnap.bots);
 }
 function statusFor(bot, id) {
-  return statusFresh() ? statusSnap.bots.find((b) => b.bot === bot)?.chats.find((c) => c.id === id) : null;
+  if (!statusFresh()) {
+    if (statusIndexSource !== null) {
+      statusIndexSource = null;
+      statusIndex = new Map();
+    }
+    return null;
+  }
+  if (statusIndexSource !== statusSnap) {
+    const index = new Map();
+    for (const entry of statusSnap.bots) {
+      if (index.has(entry.bot)) continue;
+      const chats = new Map();
+      for (const chat of entry.chats) if (!chats.has(chat.id)) chats.set(chat.id, chat);
+      index.set(entry.bot, chats);
+    }
+    statusIndexSource = statusSnap;
+    statusIndex = index;
+  }
+  return statusIndex.get(bot)?.get(id);
 }
 const stateLabels = { needs: '等你', working: '运行中', done: '已完成', idle: '空闲', unknown: '状态未确认' };
 function statusGlyph(state) {
@@ -45,22 +67,20 @@ function stampStatus(parent, bot, id) {
   dot.append(statusGlyph(state));
   parent.prepend(dot);
 }
-function allStatusRows() {
+function allStatusRows(predicate = null) {
   if (!statusFresh()) return [];
-  return statusSnap.bots.flatMap((b) =>
-    b.chats.map((c) => ({
+  return statusSnap.bots.flatMap((b) => {
+    const chats = predicate ? b.chats.filter(predicate) : b.chats;
+    if (!chats.length) return [];
+    const hidden = b.bot === current ? hiddenIds() : knownHiddenByBot.get(b.bot);
+    return chats.map((c) => ({
       ...c,
       bot: b.bot,
       botName: b.name,
-      hidden:
-        b.bot === current
-          ? hiddenIds().has(c.id)
-          : knownHiddenByBot.has(b.bot)
-            ? knownHiddenByBot.get(b.bot).has(c.id)
-            : c.hidden,
-    })),
-  );
+      hidden: hidden ? hidden.has(c.id) : c.hidden,
+    }));
+  });
 }
 function waitingRows() {
-  return allStatusRows().filter((c) => c.state === 'needs');
+  return allStatusRows((c) => c.state === 'needs');
 }

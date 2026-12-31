@@ -33,6 +33,7 @@ function drawRow(wrap, g, c, index, length, groups) {
   };
   row.ondragend = () => {
     drag = null;
+    scheduleVirtualSessionWindows();
     document.querySelectorAll('.drop').forEach((n) => n.classList.remove('drop'));
   };
   let check = null;
@@ -84,4 +85,5 @@ function drawRow(wrap, g, c, index, length, groups) {
     };
   }
   wrap.append(row);
+  return row;
 }

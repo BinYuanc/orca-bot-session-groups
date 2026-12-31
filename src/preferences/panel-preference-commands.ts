@@ -1,10 +1,10 @@
 import { defaults, type Prefs, type Obj } from '../shared/configuration-types.ts'
 import { bad } from '../shared/value-validation.ts'
 import type { PluginStateStore } from '../storage/plugin-state-store.ts'
-import { samePref, prefs } from '../domain-model/preference-schema.ts'
+import { samePref } from '../domain-model/preference-schema.ts'
 
 export function createPreferenceCommands(store: PluginStateStore) {
-  const { serialize, root, commit } = store
+  const { serialize, root, commit, normalizePreferences } = store
   return {
     async settings() {
       const r = await root()
@@ -13,8 +13,8 @@ export function createPreferenceCommands(store: PluginStateStore) {
     async saveSettings(p: Obj) {
       return serialize(async () => {
         const r = await root(),
-          desired = prefs(p.preferences),
-          base = prefs(p.basePreferences)
+          desired = await normalizePreferences(p.preferences),
+          base = await normalizePreferences(p.basePreferences)
         if (!Object.prototype.hasOwnProperty.call(p.preferences, 'theme'))
           desired.theme = base.theme
         if (!Object.prototype.hasOwnProperty.call(p.preferences, 'scene'))
@@ -33,7 +33,7 @@ export function createPreferenceCommands(store: PluginStateStore) {
           (k) => !samePref(desired[k as keyof Prefs], base[k as keyof Prefs])
         )
         if (changed.length) {
-          r.prefs = prefs({
+          r.prefs = await normalizePreferences({
             ...r.prefs,
             ...Object.fromEntries(changed.map((k) => [k, desired[k as keyof Prefs]]))
           })

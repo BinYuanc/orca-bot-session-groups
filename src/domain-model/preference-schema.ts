@@ -22,13 +22,13 @@ export function avatarOf(v: any): Prefs['avatar'] {
     bad('自定义形象格式无效')
   return Object.fromEntries(AVATAR_KEYS.map((k) => [k, v[k]])) as Prefs['avatar']
 }
-function selectedPetIdOf(value: unknown): string {
-  if (typeof value !== 'string' || !builtInPetIds.includes(value)) bad('宠物选择无效')
+function selectedPetIdOf(value: unknown, installedCustomId?: string): string {
+  if (typeof value !== 'string' || (!builtInPetIds.includes(value) && value !== installedCustomId)) bad('宠物选择无效')
   return value
 }
 export const samePref = (a: any, b: any) =>
   isObj(a) && isObj(b) ? JSON.stringify(a) === JSON.stringify(b) : a === b
-export function prefs(p: any): Prefs {
+export function prefs(p: any, installedCustomId?: string): Prefs {
   if (
     !exact(p, Object.keys(defaults)) ||
     Object.keys(defaults)
@@ -50,7 +50,8 @@ export function prefs(p: any): Prefs {
     theme: p.theme ?? defaults.theme,
     scene: p.scene ?? defaults.scene,
     selectedPetId: selectedPetIdOf(
-      Object.hasOwn(p, 'selectedPetId') ? p.selectedPetId : defaults.selectedPetId
+      Object.hasOwn(p, 'selectedPetId') ? p.selectedPetId : defaults.selectedPetId,
+      installedCustomId
     ),
     avatar: avatarOf(Object.prototype.hasOwnProperty.call(p, 'avatar') ? p.avatar : defaults.avatar)
   }

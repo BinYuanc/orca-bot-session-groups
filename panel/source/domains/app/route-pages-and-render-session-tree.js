@@ -37,6 +37,7 @@ function renderPanel() {
   drawBots();
   drawUndo();
   stopAbout();
+  resetVirtualSessionWindows();
   list.replaceChildren();
   editor.replaceChildren();
   if (!view) return;
@@ -78,13 +79,15 @@ function renderPanel() {
   const s = view.state,
     links = new Map(s.links.map((l) => [l.chat, l.group]));
   let gs = s.groups.slice();
-  const ordinary = visibleChats().filter((c) => !c.home);
+  const visible = visibleChats(), ordinary = visible.filter((c) => !c.home), byGroup = new Map();
+  for (const c of ordinary) {
+    const gid = links.get(c.id) || null;
+    if (!byGroup.has(gid)) byGroup.set(gid, []);
+    byGroup.get(gid).push(c);
+  }
   if (prefs.groupSort === 'recent') {
     const latest = (g) =>
-      Math.max(
-        0,
-        ...ordinary.filter((c) => (links.get(c.id) || null) === g.id).map((c) => c.lastActivityAt || 0),
-      );
+      (byGroup.get(g.id) || []).reduce((maximum, c) => Math.max(maximum, c.lastActivityAt || 0), 0);
     gs.sort((a, b) => latest(b) - latest(a));
   }
   gs.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
@@ -92,7 +95,7 @@ function renderPanel() {
     ...g,
     fold: prefs.rememberFold ? g.fold : (localFold.get(g.id ?? '_none') ?? false),
   }));
-  for (const h of visibleChats().filter((c) => c.home)) drawHome(h);
+  for (const h of visible.filter((c) => c.home)) drawHome(h);
   drawWaiting();
   if (organizing) drawBulk(groups);
   for (const g of groups) {
@@ -110,10 +113,7 @@ function renderPanel() {
         wrap.style.setProperty('--custom-color', g.color);
       }
     }
-    const rows = orderedRows(
-      ordinary.filter((c) => (links.get(c.id) || null) === g.id),
-      g,
-    );
+    const rows = orderedRows(byGroup.get(g.id) || [], g);
     const h = tag('div', 'ghead'),
       fold = btn('', () => toggleFold(g), 'fold', (g.fold ? '▸ ' : '▾ ') + g.name);
     fold.removeAttribute('title');
@@ -129,7 +129,7 @@ function renderPanel() {
       pin.append(icon('pin'));
       h.append(pin);
     }
-    const latestChat = rows.slice().sort(recent)[0],
+    const latestChat = rows.reduce((latest, c) => !latest || recent(c, latest) < 0 ? c : latest, null),
       latest = latestChat?.lastActivityAt || 0;
     if (g.fold) {
       if (latestChat) {
@@ -182,11 +182,13 @@ function renderPanel() {
     };
     if (!g.fold) {
       if (!rows.length) wrap.append(tag('div', 'empty', g.id ? '拖会话到这里' : '没有未分组会话'));
-      rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups));
+      if (rows.length >= virtualSessionThreshold) registerVirtualSessionGroup(wrap, h, g, rows, groups);
+      else rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups));
     }
     list.append(wrap);
   }
+  list.scrollTop = keepTop;
+  syncVirtualSessionWindows(false);
   syncGroupIndicators();
   syncFlowLines();
-  list.scrollTop = keepTop;
 }

@@ -9,7 +9,7 @@ test('per-bot isolation; cross-bot hide, restore, move and open denied',async()=
 test('stale save, duplicate and reserved name rejected; no partial save',async()=>{const {a}=await fresh();await a.change({bot:'A',rev:0,op:'create',name:'业务'});for(const [rev,name] of [[0,'新组'],[1,' 业务 '],[1,'未分组']])await assert.rejects(a.change({bot:'A',op:'create',rev,name}));assert.equal((await a.view({bot:'A'})).state.rev,1)})
 test('original chat opens by id with explicit Bot, no send or creation',async()=>{const {f,a}=await fresh();await a.open({bot:'A',chat:'x2'});assert.deepEqual(f.calls.at(-1),['bot','chats','open','x2','--bot','alpha','--focus']);await assert.rejects(a.open({bot:'A',chat:'--all'}))})
 test('parallel updates cannot overwrite; only one matching revision commits',async()=>{const {a}=await fresh();const r=await Promise.allSettled(['one','two'].map(name=>a.change({bot:'A',op:'create',rev:0,name})));assert.deepEqual(r.map(x=>x.status),['fulfilled','rejected'])})
-test('Orca worker registers exact existing and physical UI bridge handlers (no raw transaction RPC)',()=>{const h:string[]=[];activate({storage:{},panels:{handle:(k:string)=>h.push(k)}} as any);assert.deepEqual(h,['groups.bridgeInfo','groups.bridgeConfigure','groups.bridgeApprove','groups.bridgeReject','groups.bridgeUndo','groups.bots','groups.view','groups.change','groups.open','groups.settings','groups.saveSettings','groups.exportConfig','groups.previewImport','groups.applyImport','groups.readAnchor','groups.saveAnchor','groups.status','groups.dismissReminder','groups.restoreReminder','groups.listSlots','groups.assignSlot','groups.clearSlot','groups.openTarget','groups.openSlot','groups.takeJump'])})
+test('Orca worker registers exact existing and physical UI bridge handlers (no raw transaction RPC)',()=>{const h:string[]=[];activate({storage:{},panels:{handle:(k:string)=>h.push(k)}} as any);assert.deepEqual(h,['groups.bridgeInfo','groups.bridgeConfigure','groups.bridgeApprove','groups.bridgeReject','groups.bridgeUndo','groups.bots','groups.view','groups.change','groups.open','groups.settings','groups.saveSettings','groups.exportConfig','groups.previewImport','groups.applyImport','groups.readAnchor','groups.saveAnchor','groups.status','groups.dismissReminder','groups.restoreReminder','groups.listSlots','groups.assignSlot','groups.clearSlot','groups.openTarget','groups.openSlot','groups.takeJump','groups.petWorkshopList','groups.petWorkshopGet','groups.petWorkshopPreviewImport','groups.petWorkshopApplyImport','groups.petWorkshopRemove','groups.petWorkshopExport'])})
 test('home cannot move, hide or restore even if a legacy link exists',async()=>{const {a}=await fresh();let s=await a.change({bot:'A',rev:0,op:'create',name:'x'});for(const op of ['move','hide','restore'])await assert.rejects(a.change({bot:'A',rev:s.rev,op,chat:'x1',group:s.groups[0].id}),/主聊天/)})
 test('legacy storage migration and hidden persistence; restore preserves group; group deletion keeps hidden record',async()=>{const {f,a}=await fresh();const old={rev:4,groups:[{id:'old',name:'旧组',fold:false}],links:[{chat:'x2',group:'old'}],unfolded:true};await f.storage.set('local.groups.v1.A',old);let v=await a.view({bot:'A'});assert.deepEqual(v.state.groups,old.groups);assert.deepEqual(v.state.links,old.links);assert.deepEqual(v.state.hidden,[]);let s=await a.change({bot:'A',rev:4,op:'hide',chat:'x2'});assert.deepEqual(s.hidden,['x2']);assert.deepEqual(s.links,old.links);const b=makeApi(f.storage,f.run);await b.bots();v=await b.view({bot:'A'});assert.deepEqual(v.state.hidden,['x2']);s=await b.change({bot:'A',rev:v.state.rev,op:'restore',chat:'x2'});assert.deepEqual(s.hidden,[]);assert.deepEqual(s.links,old.links);s=await b.change({bot:'A',rev:s.rev,op:'hide',chat:'x2'});s=await b.change({bot:'A',rev:s.rev,op:'remove',group:'old'});assert.deepEqual(s.hidden,['x2']);assert.deepEqual(s.links,[]);s=await b.change({bot:'A',rev:s.rev,op:'restoreAll'});assert.deepEqual(s.hidden,[]);assert.equal((await b.view({bot:'A'})).chats.length,3);assert.ok(f.calls.every(x=>x[1]==='list'||x[1]==='chats'&&x[2]==='--bot'))})
 
@@ -141,4 +141,160 @@ test('cold independent account operations reload exact membership and never touc
   await assert.rejects(coldChange.change({ bot: 'A', rev: next.rev, op: 'hide', chat: 'y1' }))
   await assert.rejects(coldChange.saveAnchor({ bot: 'A', chat: 'y1', offset: 0 }))
   assert.deepEqual(f.raw, before)
+})
+
+async function workshopPackage(id='goose') {
+  const {readFileSync}=await import('node:fs')
+  const dir=new URL('../design-assets/pets/white-goose/',import.meta.url)
+  const m=JSON.parse(readFileSync(new URL('pet.json',dir),'utf8'))
+  m.id=id
+  for(const [key,file] of Object.entries(m.frames))m.frames[key]='data:image/webp;base64,'+readFileSync(new URL(file as string,dir)).toString('base64')
+  return m
+}
+test('workshop previews zero writes; commit once; metadata-only list; restart/select/export/old backup',async()=>{
+  const f=fixture(), reads:string[]=[],writes:string[]=[]
+  const get=f.storage.get,set=f.storage.set
+  f.storage.get=async key=>{reads.push(key);return get(key)}
+  f.storage.set=async (key,value)=>{writes.push(key);await set(key,value)}
+  const a=makeApi(f.storage,f.run),before=await a.settings()
+  await a.bots();await a.view({bot:'A'})
+  assert.equal(before.selectedPetId,'classic')
+  assert.ok(!reads.includes('local.groups.pets.v1'))
+  const incoming=await workshopPackage('goose'),text=JSON.stringify(incoming)
+  const draft=await a.petWorkshopPreviewImport({text})
+  assert.equal(draft.pack.id,'custom-goose');assert.equal(draft.meta.preview,draft.pack.frames[draft.pack.preview]);assert.equal(writes.length,0)
+  assert.deepEqual((await a.petWorkshopList()).items,[])
+  const result=await a.petWorkshopApplyImport({token:draft.token})
+  assert.equal(result.id,'custom-goose');assert.deepEqual(writes,['local.groups.pets.v1'])
+  await assert.rejects(a.petWorkshopApplyImport({token:draft.token}));assert.equal(writes.length,1)
+  const item=(await a.petWorkshopList()).items[0]
+  assert.equal(item.frameCount,16);assert.equal('frames' in item,false);assert.deepEqual(item,draft.meta)
+  const view=await a.petWorkshopGet({id:'custom-goose'});assert.deepEqual(view,draft.pack)
+  const p=await a.saveSettings({basePreferences:before,preferences:{...before,selectedPetId:'custom-goose'}})
+  assert.equal(p.selectedPetId,'custom-goose')
+  const backup=await a.exportConfig();assert.equal(backup.preferences.selectedPetId,'custom-goose');assert.ok(!JSON.stringify(backup).includes('data:image/webp;'))
+  const cold=makeApi(f.storage,f.run);await cold.bots();assert.equal((await cold.settings()).selectedPetId,'custom-goose')
+  assert.deepEqual(await cold.petWorkshopGet({id:'custom-goose'}),view)
+  const exported=JSON.parse((await cold.petWorkshopExport({id:'custom-goose'})).text)
+  assert.equal(exported.schemaVersion,1);assert.equal(exported.id,'custom-goose');assert.deepEqual(exported.frames,incoming.frames)
+  const oldBackup=structuredClone(backup);delete (oldBackup.preferences as any).selectedPetId
+  const old=await cold.previewImport({text:JSON.stringify(oldBackup)});await cold.applyImport({token:old.token})
+  assert.equal((await cold.settings()).selectedPetId,'custom-goose')
+  const other=makeApi(fixture().storage,f.run);await assert.rejects(other.previewImport({text:JSON.stringify(backup)}),/import it first/)
+  const unchanged=structuredClone(f.raw);await assert.rejects(cold.petWorkshopRemove({id:'custom-goose'}),/Switch to another pet/);assert.deepEqual(f.raw,unchanged)
+  const now=await cold.settings();await cold.saveSettings({basePreferences:now,preferences:{...now,selectedPetId:'classic'}})
+  assert.deepEqual(await cold.petWorkshopRemove({id:'custom-goose'}),{ok:true,id:'custom-goose'})
+  await assert.rejects(cold.petWorkshopGet({id:'custom-goose'}));await assert.rejects(cold.previewImport({text:JSON.stringify(backup)}))
+  const round=await cold.petWorkshopPreviewImport({text:JSON.stringify(exported)});await cold.petWorkshopApplyImport({token:round.token});assert.deepEqual(await cold.petWorkshopGet({id:'custom-goose'}),view)
+})
+test('workshop malformed packs, paths, animations, invalid bytes and quotas never write',async()=>{
+  const {f,a}=await fresh(),good=await workshopPackage(),original=structuredClone(f.raw)
+  const cases=[{...good,id:'../bad'},{...good,id:'classic'},{...good,id:'https://x'},{...good,scripts:['x']},{...good,frames:{...good.frames,neutral:'https://example.test/x.webp'}},{...good,frames:{...good.frames,neutral:'../secret.webp'}},{...good,frames:{...good.frames,neutral:'data:image/svg+xml;base64,AAAA'}},{...good,frames:{...good.frames,neutral:'data:image/webp;base64,AAAA'}},{...good,gaze:{...good.gaze,right:'bad'}},{...good,clickActions:['idle']},{...good,animations:{...good.animations,wave:{...good.animations.wave,loop:true}}}]
+  for(const m of cases){await assert.rejects(a.petWorkshopPreviewImport({text:JSON.stringify(m)}));assert.deepEqual(f.raw,original)}
+  const huge=structuredClone(good);for(let i=0;i<45;i++)huge.frames['extra'+i]=good.frames.neutral
+  await assert.rejects(a.petWorkshopPreviewImport({text:JSON.stringify(huge)}),/budget/)
+  assert.deepEqual(f.raw,original)
+  const first=await a.petWorkshopPreviewImport({text:JSON.stringify(good)});const second=await a.petWorkshopPreviewImport({text:JSON.stringify({...good,id:'second'})})
+  await assert.rejects(a.petWorkshopApplyImport({token:first.token}));await a.petWorkshopApplyImport({token:second.token})
+  await assert.rejects(a.petWorkshopPreviewImport({text:JSON.stringify({...good,id:'second'})}),/already exists/)
+  for(const id of ['third','fourth']){const d=await a.petWorkshopPreviewImport({text:JSON.stringify({...good,id})});await a.petWorkshopApplyImport({token:d.token})}
+  assert.equal((await a.petWorkshopList()).items.length,3)
+  await assert.rejects(a.petWorkshopPreviewImport({text:JSON.stringify({...good,id:'fifth'})}),/full/)
+})
+test('workshop selection and removal serialize; config preview fails if required pet is removed',async()=>{
+  const {f,a}=await fresh(),d=await a.petWorkshopPreviewImport({text:JSON.stringify(await workshopPackage())})
+  await a.petWorkshopApplyImport({token:d.token});const baseline=await a.settings()
+  const selecting=a.saveSettings({basePreferences:baseline,preferences:{...baseline,selectedPetId:'custom-goose'}})
+  const removing=a.petWorkshopRemove({id:'custom-goose'});await selecting;await assert.rejects(removing)
+  const chosen=await a.settings(),backup=await a.exportConfig();await a.saveSettings({basePreferences:chosen,preferences:{...chosen,selectedPetId:'classic'}})
+  const importDraft=await a.previewImport({text:JSON.stringify(backup)})
+  await a.petWorkshopRemove({id:'custom-goose'});await assert.rejects(a.applyImport({token:importDraft.token}))
+  assert.equal((await a.settings()).selectedPetId,'classic')
+  const before=structuredClone(f.raw);await assert.rejects(a.saveSettings({basePreferences:await a.settings(),preferences:{...(await a.settings()),selectedPetId:'custom-goose'}}));assert.deepEqual(f.raw,before)
+})
+
+test('workshop near-limit load: 3 large packs, cold built-in zero asset reads, hot metadata and selected frames stay separate',async t=>{
+  const f=fixture(),reads:string[]=[],writes:string[]=[]
+  const oldGet=f.storage.get,oldSet=f.storage.set
+  f.storage.get=async key=>{reads.push(key);return oldGet(key)}
+  f.storage.set=async(key,v)=>{writes.push(key);await oldSet(key,v)}
+  const a=makeApi(f.storage,f.run), specimen=await workshopPackage('stress')
+  const bytes=(p:any)=>Object.values(p.frames).reduce((s:number,x:any)=>s+Buffer.from(x.split(',')[1],'base64').byteLength,0)
+  const repeated=specimen.frames.sleep
+  const frameBytes=Buffer.from(repeated.split(',')[1],'base64').length
+  for(let i=0;bytes(specimen)+frameBytes<=512*1024;i++)specimen.frames['load'+i]=repeated
+  const size=bytes(specimen);assert.ok(size>512*1024-frameBytes);assert.ok(size<=512*1024)
+  const start=performance.now()
+  for(let i=0;i<3;i++){
+    const preview=await a.petWorkshopPreviewImport({text:JSON.stringify({...specimen,id:'stress'+i})})
+    assert.equal(preview.meta.bytes,size)
+    await a.petWorkshopApplyImport({token:preview.token})
+  }
+  const installMs=performance.now()-start
+  assert.equal(writes.filter(x=>x==='local.groups.pets.v1').length,3)
+  const snapshot=await a.petWorkshopList(),cold=makeApi(f.storage,f.run)
+  const startCold=reads.length;await cold.settings();assert.ok(!reads.slice(startCold).includes('local.groups.pets.v1'))
+  const begin=performance.now(), coldList=await cold.petWorkshopList(),coldMs=performance.now()-begin
+  assert.equal(coldList.items.length,3);assert.equal(reads.slice(startCold).filter(x=>x==='local.groups.pets.v1').length,1)
+  const startHot=reads.length,hotStart=performance.now()
+  const lists=await Promise.all(Array.from({length:100},()=>cold.petWorkshopList()))
+  const hotMs=performance.now()-hotStart
+  assert.ok(!reads.slice(startHot).includes('local.groups.pets.v1'));assert.ok(lists.every(x=>x.items.length===3))
+  assert.deepEqual(coldList,snapshot)
+  const metaBytes=Buffer.byteLength(JSON.stringify(coldList)),packBytes=Buffer.byteLength(JSON.stringify(await cold.petWorkshopGet({id:'custom-stress0'})))
+  assert.ok(metaBytes<packBytes);assert.equal(writes.filter(x=>x==='local.groups.pets.v1').length,3)
+  t.diagnostic(JSON.stringify({packBytesCompressed:size,totalBytesCompressed:size*3,assetStorageJsonBytes:Buffer.byteLength(JSON.stringify(f.raw.get('local.groups.pets.v1'))),metadataResponseBytes:metaBytes,selectedPackResponseBytes:packBytes,installMs:+installMs.toFixed(1),coldListMs:+coldMs.toFixed(1),hot100ListMs:+hotMs.toFixed(1),assetWrites:3,hotAssetReads:0}))
+})
+
+test('indexed native membership retains first duplicate, home rejection, cache-miss refresh and fresh openTarget', async () => {
+  const {f,a}=await fresh()
+  f.rows.alpha.unshift({id:'dup',title:'First',home:true},{id:'dup',title:'Second',home:false})
+  const view=await a.view({bot:'A'})
+  assert.deepEqual(view.chats.filter(c=>c.id==='dup').map(c=>[c.title,c.home]),[['First',true],['Second',false]])
+  const before=structuredClone(f.raw)
+  await assert.rejects(a.change({bot:'A',rev:0,op:'hide',chat:'dup'}),/\u4e3b\u804a\u5929/)
+  await assert.rejects(a.change({bot:'A',rev:0,op:'batchHide',chats:['x2','dup']}),/\u4e3b\u804a\u5929/)
+  assert.deepEqual(f.raw,before)
+  f.rows.alpha.push({id:'newly-added',title:'Newly added'})
+  const after=await a.change({bot:'A',rev:0,op:'batchHide',chats:['newly-added','x3','x2']})
+  assert.deepEqual(after.hidden,['newly-added','x3','x2'])
+  const restored=await a.change({bot:'A',rev:after.rev,op:'batchRestore',chats:['x3','newly-added']})
+  assert.deepEqual(restored.hidden,['x2'])
+  f.rows.alpha=f.rows.alpha.filter(c=>c.id!=='newly-added')
+  const opens=f.calls.filter(c=>c[2]==='open').length
+  await assert.rejects(a.openTarget({bot:'A',chat:'newly-added'}))
+  assert.equal(f.calls.filter(c=>c[2]==='open').length,opens)
+})
+
+test('10k-chat indexed operations preserve exact permutation, ordered batch mutation and 18k import details', async t => {
+  const {defaults}=await import('./worker.ts')
+  const f=fixture(),ids=Array.from({length:10000},(_,i)=>'c'+String(i).padStart(5,'0'))
+  f.rows.alpha=[{id:'home',title:'Home',home:true},...ids.map(id=>({id,title:id}))]
+  const state={rev:0,groups:[],links:[],unfolded:true,hidden:[],order:ids,icons:[]}
+  const prefs={...defaults,chatSort:'manual'}
+  const load=async(s:any)=>{await f.storage.set('local.groups.v2',{rev:0,prefs,states:[{bot:'A',state:s}],slots:[]});const a=makeApi(f.storage,f.run);await a.bots();await a.view({bot:'A'});return a}
+  let a=await load(state),begin=performance.now()
+  const reversed=[...ids].reverse()
+  const order=await a.change({bot:'A',rev:0,op:'reorderChatsExact',group:null,chats:reversed}),reorderMs=performance.now()-begin
+  assert.deepEqual(order.order,reversed)
+  assert.equal((await a.change({bot:'A',rev:order.rev,op:'reorderChatsExact',group:null,chats:reversed})).rev,order.rev)
+  const unchanged=structuredClone(f.raw)
+  await assert.rejects(a.change({bot:'A',rev:order.rev,op:'reorderChatsExact',group:null,chats:[...reversed.slice(1),'external']}))
+  assert.deepEqual(f.raw,unchanged)
+  a=await load(state);begin=performance.now()
+  const hidden=await a.change({bot:'A',rev:0,op:'batchHide',chats:ids.slice(-500)}),hideMs=performance.now()-begin
+  assert.deepEqual(hidden.hidden,ids.slice(-500))
+  const old={...state,hidden:ids.slice(0,5000),icons:ids.slice(0,8000).map(chat=>({chat,icon:'chat'}))}
+  const next={...old,hidden:ids.slice(5000),icons:ids.slice(0,8000).map(chat=>({chat,icon:'folder'}))}
+  a=await load(old); const raw=structuredClone(f.raw)
+  const text=JSON.stringify({format:'orca-session-groups',version:1,preferences:prefs,bots:[{bot:'A',state:next}]})
+  assert.ok(text.length<500000);begin=performance.now()
+  const preview=await a.previewImport({text}),importMs=performance.now()-begin
+  assert.equal(preview.detailCount,18000);assert.equal(preview.details.length,300);assert.equal(preview.changedBots,1)
+  assert.deepEqual(preview.details.slice(0,2).map(d=>[d.label,d.kind]),[['c00000','\u4f1a\u8bdd\u663e\u793a'],['c00000','\u4f1a\u8bdd\u56fe\u6807']])
+  assert.deepEqual(f.raw,raw)
+  await a.applyImport({token:preview.token})
+  const applied=(await a.view({bot:'A'})).state
+  assert.deepEqual(applied.hidden,next.hidden);assert.deepEqual(applied.icons,next.icons)
+  t.diagnostic(JSON.stringify({reorderMs:+reorderMs.toFixed(1),hideMs:+hideMs.toFixed(1),importMs:+importMs.toFixed(1),detailCount:preview.detailCount,jsonChars:text.length}))
 })

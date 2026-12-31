@@ -43,13 +43,24 @@ function bindSpotlight(grid) {
 }
 function drawBento() {
   const prev = list.querySelector('.bento-page'),
+    fresh = statusFresh(),
+    rows = allStatusRows(),
+    shown = rows.filter((c) => c.hidden === false),
+    coverage = statusSnap?.coverage;
+  const waiting = rows.filter((c) => c.state === 'needs' && !c.dismissed),
+    dismissed = rows.filter((c) => c.state === 'needs' && c.dismissed),
+    working = shown.filter((c) => c.state === 'working'),
+    focus = shown.filter((c) => Number.isInteger(c.slot)).sort((a, b) => a.slot - b.slot),
+    activity = shown.filter((c) => elapsed(c.lastActivityAt)).sort(recent);
+  // Only rendered items and section counts affect the DOM. Never stringify the complete
+  // cross-Bot snapshot simply to determine whether six preview cards changed.
+  const preview = (key, items) => [items.length, items.slice(0, bentoExpand.has(key) ? items.length : 6)],
     sig = JSON.stringify([
-      statusFresh(),
-      statusFresh() ? allStatusRows() : null,
-      [...bentoExpand],
-      dismissExpanded,
-      prefs.showTime,
-      Math.floor(Date.now() / 60000),
+      fresh, refreshing, statusSnap?.partial, coverage?.chatsComplete,
+      rows.some((c) => c.hidden === null), prefs.showTime, Math.floor(Date.now() / 60000),
+      [...bentoExpand], dismissExpanded, preview('needs', waiting), preview('working', working),
+      preview('focus', focus), preview('recent', activity), dismissed.length,
+      dismissExpanded ? dismissed : null,
     ]);
   if (prev?.dataset.renderSig === sig) return;
   prev?.remove();
@@ -57,10 +68,6 @@ function drawBento() {
   p.dataset.renderSig = sig;
   p.setAttribute('aria-label', 'Bento 总览');
   list.append(p);
-  const fresh = statusFresh(),
-    rows = allStatusRows(),
-    shown = rows.filter((c) => c.hidden === false),
-    coverage = statusSnap?.coverage;
   const head = tag('div', 'bento-head');
   head.append(
     tag('span', 'bento-scope', '全部本机 Bot'),
@@ -141,11 +148,6 @@ function drawBento() {
         );
       p.append(block);
     };
-  const waiting = rows.filter((c) => c.state === 'needs' && !c.dismissed),
-    dismissed = rows.filter((c) => c.state === 'needs' && c.dismissed),
-    working = shown.filter((c) => c.state === 'working'),
-    focus = shown.filter((c) => Number.isInteger(c.slot)).sort((a, b) => a.slot - b.slot),
-    activity = shown.filter((c) => elapsed(c.lastActivityAt)).sort(recent);
   if (waiting.length)
     section(
       'needs',

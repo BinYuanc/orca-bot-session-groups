@@ -29,6 +29,7 @@ function renderHeaderDecor() {
     robot.title = moodLabels[decorMood] + ' · 点击打招呼';
   }
   syncRobotAvatar(result.mood, visible);
+  refreshWaitingRelay(visible, motionMedia.matches);
   if (!visible || motionMedia.matches) {
     stopMeteor();
     return;

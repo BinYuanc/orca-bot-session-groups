@@ -23,6 +23,14 @@
 
 前端与后端域都是项目根目录下的独立树。例如 `panel/source/domains/pet/mini-orb.html`、`src/domain-model/appearance-assets.ts`。
 
+## 会话极限渲染与工坊入口
+
+- 长列表挂载：`panel/source/domains/sessions/virtual-session-window.js` + CSS；逻辑列表继续由分组域计算，完整排序仍使用 `groups/drag-reorder-groups-and-sessions.js`。
+- 运行流光：`groups/running-session-flow-lines.js` / CSS；状态唯一来源 `status/session-status-indicators.js`。
+- 待你接力：`status/waiting-relay.js` / CSS；后端等待事件在 `src/status/session-status-service.ts`。
+- 宠物工坊界面：`pet/pet-workshop-page.js`、`pet/pet-workshop-preview.js`；共享播放器 `pet/pet-frame-player.js`，自定义当前包缓存 `pet/pet-custom-store.js`。后端入口 `src/preferences/pet-workshop-commands.ts`、资产持久化 `src/storage/pet-library-store.ts`，唯一包校验 `src/domain-model/pet-pack-schema.ts`。
+- 可复现合成压测：`tests/performance/README.md`，保持真实生成面板与 worker 源码，不重复实现业务逻辑。
+
 ## 如何换机器人（维护入口）
 
 新增完整动画形象先读 [宠物包协议](PET-PACK.md)：只需增加 `design-assets/pets/<id>/` 数据与图像，通用播放器按契约加载。

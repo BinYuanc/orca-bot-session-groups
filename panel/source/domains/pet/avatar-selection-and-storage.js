@@ -10,6 +10,8 @@ function syncRobotAvatar(mood, visible = true) {
   const robot = $('pixel-robot'),
     mount = $('robot-avatar');
   if (!robot || !mount) return;
+  const selectedCustomId = syncSelectedCustomPetId();
+  if (selectedCustomId && visible && !selectedCustomPet.pack) requestSelectedCustomPet();
   const pack = selectedPetPack();
   if (pack) {
     if (robot.dataset.greet === 'true') stopGreet();
@@ -23,7 +25,9 @@ function syncRobotAvatar(mood, visible = true) {
     mount.style.transform = '';
     avatarRendered = null;
   }
-  const value = avatarFor(mood);
+  // While a selected custom pack is loading, show the original SVG rather
+  // than unexpectedly switching to the user's separately stored static avatar.
+  const value = selectedCustomId ? '' : avatarFor(mood);
   if (value === avatarRendered) return;
   avatarRendered = value;
   mount.replaceChildren();
@@ -32,18 +36,19 @@ function syncRobotAvatar(mood, visible = true) {
   if (value) mount.append(icon(value));
 }
 async function saveAvatar(key, value) {
+  if (settingsMode !== 'avatar') return;
   if (key !== '*' && !Object.hasOwn(avatarLabels, key)) return;
   if (value !== '' && !isImageIcon(value)) return;
   const avatar = key === '*' ? blankAvatar() : { ...avatarValue(), [key]: value };
   await savePetPreferences({ avatar }, '机器人形象已保存');
 }
-async function selectPetPack(id) {
-  if (id !== 'classic' && !builtInPetPacks.some((pack) => pack.id === id)) return;
-  if ((prefs.selectedPetId || 'classic') === id) return;
-  await savePetPreferences({ selectedPetId: id }, '机器人形象已切换');
+async function selectPetPack(id, redraw = true) {
+  if (id !== 'classic' && !isCustomPetId(id) && !builtInPetPacks.some((pack) => pack.id === id)) return false;
+  if ((prefs.selectedPetId || 'classic') === id) return true;
+  return savePetPreferences({ selectedPetId: id }, '机器人形象已切换', redraw);
 }
-async function savePetPreferences(patch, message) {
-  if (busy || !view || settingsMode !== 'avatar') return;
+async function savePetPreferences(patch, message, redraw = true) {
+  if (busy || !view || !['avatar', 'petWorkshop'].includes(settingsMode)) return false;
   const source = view,
     bot = current,
     ticket = serial,
@@ -55,12 +60,16 @@ async function savePetPreferences(patch, message) {
       prefs = next;
       settingsDraft = { ...prefs };
       settingsBase = { ...prefs };
-      draw();
+      syncSelectedCustomPetId();
+      if (redraw) draw();
+      else renderDecor();
       say(message, false, true);
+      return true;
     }
   } catch (e) {
     if (live()) say(e.message || '形象未保存，请重试', true);
   } finally {
     if (live()) lock(false);
   }
+  return false;
 }

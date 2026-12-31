@@ -1,0 +1,169 @@
+.pet-workshop {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.pet-workshop h3 {
+  margin: 6px 0 5px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.pet-workshop-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.pet-workshop-top .help {
+  margin: 0;
+  flex: 1;
+}
+.pet-workshop-entry {
+  width: 100%;
+  margin-bottom: 5px;
+  text-align: center;
+}
+.pet-workshop-notice {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.pet-workshop-notice:empty {
+  display: none;
+}
+.pet-workshop-notice.err {
+  color: #bf584c;
+}
+.pet-workshop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(83px, 1fr));
+  gap: 7px;
+  min-width: 0;
+}
+.pet-workshop-library > .help {
+  margin: 4px 0;
+}
+.pet-workshop-card {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-width: 0;
+  min-height: 84px;
+  gap: 3px;
+  padding: 7px 4px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--fg);
+  background: var(--card-base);
+  cursor: pointer;
+}
+.pet-workshop-card[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card-base));
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.pet-workshop-card:focus-visible,
+.pet-workshop-card:hover {
+  border-color: var(--accent);
+}
+.pet-workshop-card-art {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+}
+.pet-workshop-card-name {
+  text-align: center;
+  font-size: 11px;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.pet-workshop-badge {
+  font-size: 10px;
+  color: var(--accent);
+  line-height: 1.1;
+}
+.pet-workshop-preview {
+  display: grid;
+  gap: 9px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-base);
+}
+.pet-workshop-preview-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.pet-workshop-preview-head strong {
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.pet-workshop-preview-content {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.pet-workshop-stage {
+  display: grid;
+  place-items: center;
+  height: 116px;
+  border-radius: 9px;
+  background: color-mix(in srgb, var(--accent) 5%, var(--card-base));
+  overflow: hidden;
+}
+.pet-workshop-stage .pet-pack-frame {
+  width: 108px;
+  height: 108px;
+}
+.pet-workshop-caption {
+  font-size: 11px;
+  color: var(--muted);
+}
+.pet-workshop-modes,
+.pet-workshop-actions,
+.pet-workshop-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  min-width: 0;
+}
+.pet-workshop-modes button,
+.pet-workshop-actions button {
+  min-height: 27px;
+  flex: 1 0 auto;
+  padding: 4px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card-base);
+  color: var(--muted);
+  font-size: 11px;
+  cursor: pointer;
+}
+.pet-workshop-modes button[aria-pressed='true'],
+.pet-workshop-actions button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, var(--card-base));
+  color: var(--fg);
+}
+.pet-workshop-buttons {
+  justify-content: flex-end;
+  align-items: center;
+}
+.pet-workshop-remove {
+  padding: 5px 7px;
+  color: #bf584c;
+  font-size: 11px;
+}
+.pet-workshop button:disabled {
+  cursor: default;
+  opacity: 0.55;
+}

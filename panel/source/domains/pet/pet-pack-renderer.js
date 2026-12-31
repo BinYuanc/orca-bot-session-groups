@@ -18,7 +18,7 @@ const petPackState = {
 };
 
 function selectedPetPack() {
-  return builtInPetPacks.find((pack) => pack.id === prefs.selectedPetId) || null;
+  return builtInPetPacks.find((pack) => pack.id === prefs.selectedPetId) || selectedCustomPetPack();
 }
 
 function packFrameSource(pack, frame) {
@@ -27,12 +27,16 @@ function packFrameSource(pack, frame) {
 }
 
 function petPackPreview(pack) {
+  return petPackImage(packFrameSource(pack, pack.preview));
+}
+
+function petPackImage(source, lazy = false) {
   const image = tag('img', 'pet-pack-frame');
   image.alt = '';
   image.draggable = false;
   image.decoding = 'async';
-  const src = packFrameSource(pack, pack.preview);
-  if (src) image.src = src;
+  if (lazy) image.loading = 'lazy';
+  if (typeof source === 'string' && /^data:image\/(?:webp|png);base64,/.test(source)) image.src = source;
   return image;
 }
 
@@ -50,11 +54,7 @@ function petPackVisibleNow() {
 }
 
 function stopPetPackTimer() {
-  const state = petPackState;
-  if (state.timer !== null) clearTimeout(state.timer);
-  state.timer = null;
-  state.generation++;
-  state.playing = false;
+  stopPetSequence(petPackState);
 }
 
 function resetPetPackBody() {
@@ -154,53 +154,19 @@ function notePetPackPointer() {
 
 function playPetPackAnimation(name, click = false) {
   const state = petPackState;
-  stopPetPackTimer();
-  if (!petPackVisibleNow()) return false;
-  const animation = state.pack.animations?.[name];
-  const frames = animation?.frames?.filter((id) => packFrameSource(state.pack, id)) || [];
-  if (!frames.length) return false;
-  const frameMs = Number.isFinite(animation.frameMs) ? Math.max(40, animation.frameMs) : 120;
-  const repeated = !click && !!animation.loop && frames.length > 1;
-  const generation = state.generation;
-  let index = 0;
-  const live = () => state.generation === generation && petPackVisibleNow();
-  const finish = () => {
-    if (!live()) return;
-    state.timer = null;
-    state.playing = false;
-    if (click) {
-      state.action = '';
-      playPetPackMood();
-    } else if (state.mood === 'idle') showPetPackGaze();
-  };
-  const tick = () => {
-    if (state.generation !== generation) return;
-    state.timer = null;
-    if (!live()) {
-      if (state.generation === generation) state.playing = false;
-      return;
-    }
-    index++;
-    if (index >= frames.length) {
-      if (!repeated) return finish();
-      index = 0;
-    }
-    showPetPackFrame(frames[index]);
-    state.timer = setTimeout(tick, frameMs);
-  };
-  showPetPackFrame(frames[0]);
-  if (state.reduced) {
-    // An optional static pose still acknowledges a click without animating.
-    if (click) state.timer = setTimeout(finish, Math.min(2000, Math.max(350, frameMs * frames.length)));
-    return true;
-  }
-  if (!click && frames.length === 1) {
-    if (state.mood === 'idle') showPetPackGaze();
-    return true;
-  }
-  state.playing = true;
-  state.timer = setTimeout(tick, frameMs);
-  return true;
+  return playPetSequence(state, {
+    pack: state.pack,
+    name,
+    oneShot: click,
+    isLive: petPackVisibleNow,
+    showFrame: showPetPackFrame,
+    onFinish: () => {
+      if (click) {
+        state.action = '';
+        playPetPackMood();
+      } else if (state.mood === 'idle') showPetPackGaze();
+    },
+  });
 }
 
 function playPetPackMood() {

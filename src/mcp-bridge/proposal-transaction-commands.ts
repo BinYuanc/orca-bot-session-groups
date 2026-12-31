@@ -3,7 +3,7 @@ import type { Obj, State, Prefs } from '../shared/configuration-types.ts'
 import { bad, arg, uniq, exact, strings, isObj } from '../shared/value-validation.ts'
 import { stateOf } from '../domain-model/group-state-schema.ts'
 import type { GroupCommands } from '../groups/session-group-commands.ts'
-import { prefs, AVATAR_KEYS, aboutText } from '../domain-model/preference-schema.ts'
+import { AVATAR_KEYS, aboutText } from '../domain-model/preference-schema.ts'
 import type { SessionDirectory } from '../orca-client/local-session-directory.ts'
 import type { PluginStateStore } from '../storage/plugin-state-store.ts'
 
@@ -114,7 +114,7 @@ export function createProposalCommands(
             bad('自定义形象参数无效')
           next.avatar = { ...next.avatar, ...x.avatar }
         }
-        const checked = prefs(next)
+        const checked = await store.normalizePreferences(next)
         for (const k of ['aboutText', 'theme', 'scene'] as const)
           if (checked[k] !== r.prefs[k])
             detail(op.op, k === 'aboutText' ? 'title' : k, r.prefs[k], checked[k])

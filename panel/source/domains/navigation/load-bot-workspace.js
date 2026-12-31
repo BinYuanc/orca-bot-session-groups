@@ -10,6 +10,7 @@ function lock(b) {
   $('bento-toggle').disabled = b || !view;
   $('theme-toggle').disabled = b || !view;
   $('pixel-robot').disabled = b || !view;
+  syncWaitingRelayButtons(b || !view);
   list.inert = b;
   editor.inert = b;
   $('top-menu').inert = b;
@@ -85,7 +86,7 @@ function resetBotModes() {
 function applyCachedAnchor(bot) {
   const a = lastAnchor.get(bot);
   if (!a) return;
-  const row = [...list.querySelectorAll('.row[data-chat]')].find((e) => e.dataset.chat === a.chat);
+  const row = locateSessionRow(a.chat, a.offset);
   if (row) list.scrollTop += row.getBoundingClientRect().top - list.getBoundingClientRect().top - a.offset;
 }
 async function load(bot, internalTicket) {

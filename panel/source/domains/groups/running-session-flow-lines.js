@@ -5,75 +5,195 @@ let flowLines = (() => {
     return true;
   }
 })();
+const flowMotionLimit = 8;
+const flowRunningRows = new Set(),
+  flowVisibleRows = new Set(),
+  flowGlints = new Map();
+let flowRowOrder = [],
+  flowObserver = null,
+  flowExpiryTimer = null,
+  flowExpirySnapshot = null;
+let flowTreeEnabled = false,
+  flowMotionEnabled = false;
+
+function flowTreeActive() {
+  return (
+    flowLines &&
+    !!view &&
+    !document.hidden &&
+    !pendingBot &&
+    !settingsMode &&
+    !hiddenMode &&
+    !jumpMode &&
+    !reminderMode &&
+    !aboutMode &&
+    !bentoMode &&
+    document.documentElement.dataset.secondary !== 'true' &&
+    document.documentElement.dataset.navigating !== 'true' &&
+    statusFresh()
+  );
+}
+function flowMotionActive() {
+  return flowTreeActive() && !sortDrag && !motionMedia.matches && typeof IntersectionObserver === 'function';
+}
+function clearFlowGlints() {
+  for (const dot of flowGlints.values()) dot.remove();
+  flowGlints.clear();
+}
+function stopFlowObserver() {
+  flowObserver?.disconnect();
+  flowObserver = null;
+  flowVisibleRows.clear();
+  clearFlowGlints();
+}
+function stopFlowExpiry() {
+  if (flowExpiryTimer !== null) clearTimeout(flowExpiryTimer);
+  flowExpiryTimer = null;
+  flowExpirySnapshot = null;
+}
+function resetFlowTree() {
+  stopFlowObserver();
+  stopFlowExpiry();
+  for (const row of flowRunningRows) delete row.dataset.flowRunning;
+  flowRunningRows.clear();
+  flowRowOrder = [];
+}
+
 function setFlowLines(on) {
   flowLines = !!on;
   document.documentElement.dataset.flow = String(flowLines);
   try {
     localStorage.setItem('orca-flow-lines', String(flowLines));
   } catch {}
-  if (flowLines) syncFlowLines();
-  else list.querySelectorAll('.flow-svg').forEach((el) => el.remove());
+  syncFlowLines();
 }
-function syncFlowLines() {
-  document.documentElement.dataset.flow = String(flowLines);
-  if (!list) return;
-  list.querySelectorAll('.flow-svg').forEach((el) => el.remove());
-  if (
-    !flowLines ||
-    !view ||
-    motionMedia.matches ||
-    settingsMode ||
-    hiddenMode ||
-    jumpMode ||
-    reminderMode ||
-    aboutMode ||
-    bentoMode ||
-    sortDrag
-  )
+
+// Browser-native viewport observations avoid synchronous row geometry reads.
+// Keep only eight single glints alive: selected > first per group > other visible rows.
+function selectFlowGlints() {
+  if (!flowMotionActive()) {
+    stopFlowObserver();
     return;
-  const ns = 'http://www.w3.org/2000/svg';
-  let globalIdx = 0;
-  const totalRunning = [...list.querySelectorAll('section.g:not([data-closed=true]) .row[data-chat]')].filter(
-    (r) => statusFor(current, r.dataset.chat)?.state === 'working',
-  ).length;
-  for (const wrap of list.querySelectorAll('section.g')) {
-    if (wrap.dataset.closed === 'true') continue;
-    const rows = [...wrap.querySelectorAll('.row[data-chat]')];
-    if (!rows.length) continue;
-    const running = rows.filter((r) => statusFor(current, r.dataset.chat)?.state === 'working');
-    if (!running.length) continue;
-    const svg = document.createElementNS(ns, 'svg');
-    svg.setAttribute('class', 'flow-svg');
-    svg.setAttribute('aria-hidden', 'true');
-    const first = rows[0];
-    const trunkX = first.offsetLeft - 9;
-    const startY = Math.max(0, first.offsetTop - 3);
-    const rad = 7;
-    running.forEach((row) => {
-      const ty = row.offsetTop + row.offsetHeight / 2;
-      const endX = row.offsetLeft + 1;
-      const d = `M ${trunkX} ${startY} L ${trunkX} ${Math.max(startY, ty - rad)} Q ${trunkX} ${ty} ${trunkX + rad} ${ty} L ${endX} ${ty}`;
-      const delay = -((globalIdx++ * 1.7) / Math.max(2, totalRunning));
-      const addPath = (cls, withDelay = false) => {
-        const p = document.createElementNS(ns, 'path');
-        p.setAttribute('d', d);
-        p.setAttribute('class', cls);
-        if (withDelay) p.style.animationDelay = delay.toFixed(3) + 's';
-        svg.append(p);
-      };
-      addPath('flow-base', false);
-      addPath('flow-tail', true);
-      addPath('flow-mid', true);
-      addPath('flow-head', true);
-    });
-    wrap.append(svg);
+  }
+  const candidates = flowRowOrder.filter((row) => flowVisibleRows.has(row) && flowRunningRows.has(row));
+  const chosen = new Set(),
+    grouped = new Set();
+  const add = (row) => {
+    if (chosen.size >= flowMotionLimit || chosen.has(row)) return;
+    chosen.add(row);
+    grouped.add(row.parentElement);
+  };
+  for (const row of candidates) if (row.classList.contains('selected')) add(row);
+  for (const row of candidates) if (!grouped.has(row.parentElement)) add(row);
+  for (const row of candidates) add(row);
+  for (const [row, dot] of flowGlints) {
+    if (!chosen.has(row)) {
+      dot.remove();
+      flowGlints.delete(row);
+    }
+  }
+  for (const row of chosen) {
+    if (flowGlints.has(row)) continue;
+    const dot = tag('span', 'flow-glint');
+    dot.setAttribute('aria-hidden', 'true');
+    // Stagger by the target identity, not list index, so reorder/scroll does not churn animation.
+    let phase = 0;
+    for (const ch of row.dataset.chat || '') phase = (phase * 31 + ch.charCodeAt(0)) | 0;
+    dot.style.setProperty('--flow-delay', -((phase >>> 0) % 3600) + 'ms');
+    row.append(dot);
+    flowGlints.set(row, dot);
   }
 }
-window.addEventListener(
-  'resize',
-  () => {
-    clearTimeout(window.__flowRsz);
-    window.__flowRsz = setTimeout(syncFlowLines, 120);
-  },
-  { passive: true },
-);
+
+function createFlowObserver() {
+  const observer = new IntersectionObserver(
+    (entries) => {
+      // Queued callbacks from a departed page/disabled observer cannot resurrect animations.
+      if (flowObserver !== observer || !flowMotionActive()) return;
+      for (const entry of entries) {
+        const row = entry.target;
+        if (!flowRunningRows.has(row) || !row.isConnected) continue;
+        if (entry.isIntersecting && entry.intersectionRatio >= 0.4) flowVisibleRows.add(row);
+        else flowVisibleRows.delete(row);
+      }
+      selectFlowGlints();
+    },
+    { root: list, threshold: [0.4] },
+  );
+  flowObserver = observer;
+  for (const row of flowRunningRows) observer.observe(row);
+}
+
+// One-shot expiry prevents stale activity from staying animated if a status request hangs.
+// Ordinary updates cancel/replace it; this does not request data or poll.
+function scheduleFlowExpiry() {
+  if (flowExpirySnapshot === statusSnap && flowExpiryTimer !== null) return;
+  stopFlowExpiry();
+  if (!flowRunningRows.size || !statusFresh()) return;
+  flowExpirySnapshot = statusSnap;
+  const snap = statusSnap;
+  flowExpiryTimer = setTimeout(() => {
+    flowExpiryTimer = null;
+    flowExpirySnapshot = null;
+    if (statusSnap === snap) syncFlowLines();
+  }, Math.max(1, snap.at + 90001 - Date.now()));
+}
+
+function syncFlowLines() {
+  const root = document.documentElement;
+  if (root.dataset.flow !== String(flowLines)) root.dataset.flow = String(flowLines);
+  flowTreeEnabled = flowTreeActive();
+  flowMotionEnabled = flowMotionActive();
+  if (!list || !flowTreeEnabled) {
+    resetFlowTree();
+    return;
+  }
+  // Only mounted rows are inspected; virtual windows never make logical rows DOM nodes.
+  const order = [];
+  for (const row of list.querySelectorAll('section.g:not([data-closed=true]) > .row[data-chat]')) {
+    if (statusFor(current, row.dataset.chat)?.state === 'working') order.push(row);
+  }
+  const next = new Set(order);
+  for (const row of flowRunningRows) {
+    if (!next.has(row)) {
+      flowObserver?.unobserve(row);
+      flowVisibleRows.delete(row);
+      const dot = flowGlints.get(row);
+      dot?.remove();
+      flowGlints.delete(row);
+      delete row.dataset.flowRunning;
+      flowRunningRows.delete(row);
+    }
+  }
+  for (const row of order) {
+    if (flowRunningRows.has(row)) continue;
+    flowRunningRows.add(row);
+    row.dataset.flowRunning = 'true';
+    flowObserver?.observe(row);
+  }
+  flowRowOrder = order;
+  if (!flowRunningRows.size) {
+    stopFlowObserver();
+    stopFlowExpiry();
+    return;
+  }
+  scheduleFlowExpiry();
+  if (!flowMotionActive()) {
+    stopFlowObserver();
+    return;
+  }
+  if (!flowObserver) createFlowObserver();
+  selectFlowGlints();
+}
+
+// Modes can change before normal tree/status rendering; stop immediately and
+// release old DOM references. Scrolling itself is handled by the browser observer.
+new MutationObserver(() => {
+  if (flowTreeEnabled !== flowTreeActive() || flowMotionEnabled !== flowMotionActive())
+    syncFlowLines();
+}).observe(document.documentElement, {
+  attributes: true,
+  attributeFilter: ['data-secondary', 'data-bento', 'data-navigating', 'data-interaction-locked'],
+});
+document.addEventListener('visibilitychange', syncFlowLines);
+motionMedia.addEventListener('change', syncFlowLines);

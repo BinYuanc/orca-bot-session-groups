@@ -20,6 +20,7 @@ export function createSessionDirectory(run: RunOrcaCommand) {
   let totalLocalBots = 0,
     bots = new Map<string, string>(),
     members = new Map<string, Chat[]>()
+  const memberIndex = new Map<string, Map<string, Chat>>()
   const owner = (id: any) => {
     if (!arg(id) || !bots.has(id)) bad('请选择当前列表中的本机 Bot')
     return bots.get(id)!
@@ -35,15 +36,19 @@ export function createSessionDirectory(run: RunOrcaCommand) {
     const a = await run(['bot', 'chats', '--bot', owner(bot)])
     if (!Array.isArray(a.chats)) bad('会话列表格式异常')
     const c = a.chats.filter((x: Obj) => x && !x.closed && arg(x.id)).map(project)
+    // Keep ordered rows for rendering and the first matching ID for membership checks.
+    const byId = new Map<string, Chat>()
+    for (const chat of c) if (!byId.has(chat.id)) byId.set(chat.id, chat)
     members.set(bot, c)
+    memberIndex.set(bot, byId)
     return c
   }
   const ensureMembers = async (bot: string, ids: unknown[] = []) => {
-    if (!members.has(bot) || ids.some((id) => arg(id) && !members.get(bot)?.some((x) => x.id === id)))
-      await rows(bot)
+    const index = memberIndex.get(bot)
+    if (!index || ids.some((id) => arg(id) && !index.has(id))) await rows(bot)
   }
   const known = (bot: string, id: any) => {
-    const c = members.get(bot)?.find((x) => x.id === id)
+    const c = memberIndex.get(bot)?.get(id)
     if (!arg(id) || !c) bad('会话不属于所选 Bot 或已移除，请刷新')
     return c
   }

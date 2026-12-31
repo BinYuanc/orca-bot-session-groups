@@ -1,88 +1,74 @@
-/* Electric current flow overlay on active ('working') tree branches */
-section.g {
-  position: relative;
-}
-.flow-svg {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  overflow: visible;
-  z-index: 2;
-}
-.flow-base {
-  fill: none;
-  stroke: var(--flow-base);
-  stroke-width: 1.25;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  opacity: 0.65;
-}
-.flow-tail,
-.flow-mid,
-.flow-head {
-  fill: none;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  animation: flow-dash 1.7s linear infinite;
-}
-.flow-tail {
-  stroke: var(--flow-a);
-  stroke-width: 1.85;
-  stroke-dasharray: 15 5;
-  opacity: 0.52;
-}
-.flow-mid {
-  stroke: var(--flow-b);
-  stroke-width: 1.75;
-  stroke-dasharray: 8.5 11.5;
-  opacity: 0.88;
-}
-.flow-head {
-  stroke: var(--flow-core);
-  stroke-width: 2.25;
-  stroke-dasharray: 3.2 16.8;
-  opacity: 1;
-  filter: drop-shadow(0 0 3px var(--flow-glow));
-}
+/* Jade glint: one tiny local branch highlight, never a moving whole-tree overlay. */
 :root {
-  --flow-base: rgba(13, 158, 132, 0.36);
-  --flow-a: #18c4a4;
-  --flow-b: #0d9f85;
-  --flow-core: #056656;
-  --flow-glow: rgba(16, 185, 155, 0.55);
+  --flow-jade: #187d6c;
 }
 :root.dark {
-  --flow-base: rgba(109, 221, 197, 0.32);
-  --flow-a: #3ee0c0;
-  --flow-b: #74f0d8;
-  --flow-core: #ffffff;
-  --flow-glow: rgba(109, 221, 197, 0.85);
+  --flow-jade: #79c8b9;
 }
-:root[data-flow='false'] .flow-svg {
+
+/* Keep the existing thin group trunk; only this working row's own branch gains color. */
+:root[data-flow='true'] #list section.g > .row[data-flow-running='true']::after {
+  border-top-color: color-mix(in srgb, var(--flow-jade) 76%, var(--tree));
+}
+.flow-glint {
   display: none;
 }
-@keyframes flow-dash {
-  from {
-    stroke-dashoffset: 0;
+:root[data-flow='true'][data-window-active='true']:not([data-secondary='true']):not([data-bento='true']):not([data-navigating='true'])
+  #list section.g > .row[data-flow-running='true'] > .flow-glint {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+  top: calc(50% - 1px);
+  left: -10px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--flow-jade);
+  opacity: 0;
+  animation: jade-branch-glint 4.2s linear infinite;
+  animation-delay: var(--flow-delay, 0s);
+}
+
+/* Travel down the tiny local trunk segment and then into that row. The long
+   quiet tail is intentional; no white flash, glow, repeated dashes or shadow. */
+@keyframes jade-branch-glint {
+  0% {
+    opacity: 0;
+    transform: translate(0, -12px);
   }
-  to {
-    stroke-dashoffset: -20;
+  10% {
+    opacity: 0.78;
+    transform: translate(0, -9px);
+  }
+  27% {
+    opacity: 0.9;
+    transform: translate(0, 0);
+  }
+  47% {
+    opacity: 0.82;
+    transform: translate(9px, 0);
+  }
+  59%,
+  100% {
+    opacity: 0;
+    transform: translate(9px, 0);
   }
 }
+
+/* State remains readable even with flow disabled, but running rows never add
+   three independent wave animations on top of the branch glint. */
+#list section.g .row .status-dot.working .status-wave i,
+#list section.g .grp-state-dot.working {
+  animation: none !important;
+}
 @media (prefers-reduced-motion: reduce) {
+  .flow-glint {
+    display: none !important;
+    animation: none !important;
+  }
   .pixel-banner,
   .pixel-bg,
   .pixel-sky-canvas {
     transition: none;
-  }
-  .flow-tail,
-  .flow-mid,
-  .flow-head {
-    animation: none !important;
-  }
-  .flow-svg {
-    display: none;
   }
 }

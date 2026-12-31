@@ -25,6 +25,7 @@ function startSort(e, kind, item, g, handle) {
   if (e.button !== 0 || busy || !view || organizing || menu || edit || choice || groupMenu || sortDrag)
     return;
   const parent = kind === 'group' ? list : item.parentElement,
+    virtual = kind === 'chat' ? virtualSessionGroup(parent) : null,
     items =
       kind === 'group'
         ? [...parent.children].filter(
@@ -32,14 +33,14 @@ function startSort(e, kind, item, g, handle) {
               x.matches('.g[data-group]:not([data-group=""])') && x.dataset.pinned === item.dataset.pinned,
           )
         : [...parent.children].filter((x) => x.matches('.row[data-chat]'));
-  const index = items.indexOf(item);
-  if (index < 0 || items.length < 2) return;
+  const index = virtual ? Number(item.dataset.virtualIndex) : items.indexOf(item);
+  if (index < 0 || (virtual ? virtual.rows.length : items.length) < 2) return;
   e.preventDefault();
   e.stopPropagation();
-  const startRects = items.map((x) => x.getBoundingClientRect()),
-    r = startRects[index],
+  const startRects = virtual ? [] : items.map((x) => x.getBoundingClientRect()),
+    r = virtual ? item.getBoundingClientRect() : startRects[index],
     gap =
-      index < items.length - 1
+      virtual ? virtualSessionStride() - r.height : index < items.length - 1
         ? startRects[index + 1].top - r.bottom
         : index > 0
           ? r.top - startRects[index - 1].bottom
@@ -67,6 +68,8 @@ function startSort(e, kind, item, g, handle) {
     handle,
     parent,
     items,
+    virtual,
+    startRect: r,
     index,
     target: index,
     rects: startRects,
@@ -112,6 +115,11 @@ function sortMove(e) {
   d.moved = true;
 }
 function sortTarget(d, y, scrollDelta) {
+  if (d.virtual) {
+    const distance = (y + scrollDelta - d.startRect.top - d.startRect.height / 2) / d.extent;
+    const offset = distance > 0 ? Math.floor(distance) : Math.ceil(distance);
+    return Math.max(0, Math.min(d.virtual.rows.length - 1, d.index + offset));
+  }
   let target = d.index;
   for (let i = 0; i < d.rects.length; i++) {
     if (i === d.index) continue;
@@ -148,21 +156,27 @@ function sortTick() {
   const scrollDelta = list.scrollTop - d.scroll;
   const target = d.valid ? sortTarget(d, d.y, scrollDelta) : d.index;
   d.target = target;
-  for (let i = 0; i < d.items.length; i++)
-    if (i !== d.index) {
+  if (d.virtual) syncVirtualSessionWindows(false, true);
+  const visibleItems = d.virtual ? [...d.virtual.nodes.values()] : d.items;
+  for (let j = 0; j < visibleItems.length; j++) {
+    const element = visibleItems[j], i = d.virtual ? Number(element.dataset.virtualIndex) : j;
+    if (element !== d.item) {
+      element.classList.add('sort-peer');
       const shift =
         target > d.index && i > d.index && i <= target
           ? -d.extent
           : target < d.index && i >= target && i < d.index
             ? d.extent
             : 0;
-      d.items[i].style.transform = shift ? 'translateY(' + shift + 'px)' : '';
+      const translate = shift ? 'translateY(' + shift + 'px)' : '';
+      if (element.style.transform !== translate) element.style.transform = translate;
     }
+  }
   d.ghost.style.transform =
     'translate(' +
-    Math.round(d.x - d.dx - d.rects[d.index].left) +
+    Math.round(d.x - d.dx - d.startRect.left) +
     'px,' +
-    Math.round(d.y - d.dy - d.rects[d.index].top - 2) +
+    Math.round(d.y - d.dy - d.startRect.top - 2) +
     'px) scale(1.01)';
   d.ghost.classList.toggle('sort-invalid', !d.valid);
   d.frame = requestAnimationFrame(sortTick);
@@ -201,7 +215,7 @@ async function finishSort(commit) {
   d.ghost.remove();
   d.item.draggable = d.originalDraggable;
   d.item.classList.remove('sort-source');
-  for (const x of d.items) {
+  for (const x of d.virtual ? d.virtual.nodes.values() : d.items) {
     x.classList.remove('sort-peer');
     x.style.transform = '';
   }
@@ -212,15 +226,18 @@ async function finishSort(commit) {
   if (!commit || target === index) {
     lock(false);
     d.handle.focus({ preventScroll: true });
+    scheduleVirtualSessionWindows();
     updateStatus();
     return;
   }
-  const ids = d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
+  const ids = d.virtual ? d.virtual.rows.map((x) => x.id) : d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
     moved = ids.splice(index, 1)[0];
   ids.splice(target, 0, moved);
-  const reference = d.items[target];
-  if (target > index) d.parent.insertBefore(d.item, reference.nextSibling);
-  else d.parent.insertBefore(d.item, reference);
+  if (!d.virtual) {
+    const reference = d.items[target];
+    if (target > index) d.parent.insertBefore(d.item, reference.nextSibling);
+    else d.parent.insertBefore(d.item, reference);
+  }
   list.inert = true;
   try {
     const next = await api('change', {
@@ -251,8 +268,7 @@ async function finishSort(commit) {
       lock(false);
       const q = d.kind === 'group' ? '.g[data-group]' : '.row[data-chat]',
         k = d.kind === 'group' ? 'group' : 'chat';
-      [...list.querySelectorAll(q)]
-        .find((x) => x.dataset[k] === moved)
+      (d.virtual ? locateSessionRow(moved, d.y - list.getBoundingClientRect().top) : [...list.querySelectorAll(q)].find((x) => x.dataset[k] === moved))
         ?.querySelector('.sort-grip')
         ?.focus({ preventScroll: true });
     }

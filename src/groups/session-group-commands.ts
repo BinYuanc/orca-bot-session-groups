@@ -83,16 +83,19 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
       const ids = strings(p.chats, '批量会话')
       if (!ids.length || ids.length > 500) bad('一次选择 1 至 500 条会话')
       for (const id of ids) checkOrd(p.bot, id)
+      const idsSet = new Set(ids)
       if (p.op === 'batchMove') {
         if (p.group !== null && !g) bad('目标分组不存在')
-        s.links = s.links.filter((l) => !ids.includes(l.chat))
+        s.links = s.links.filter((l) => !idsSet.has(l.chat))
         if (g) for (const chat of ids) s.links.push({ chat, group: g.id })
-        s.order = s.order.filter((i) => !ids.includes(i))
+        s.order = s.order.filter((i) => !idsSet.has(i))
         s.order.push(...ids)
       } else if (p.op === 'batchHide') {
-        s.hidden = [...new Set([...s.hidden, ...ids])]
+        const hidden = new Set(s.hidden)
+        for (const id of idsSet) hidden.add(id)
+        s.hidden = [...hidden]
       } else {
-        s.hidden = s.hidden.filter((i) => !ids.includes(i))
+        s.hidden = s.hidden.filter((i) => !idsSet.has(i))
       }
     } else if (p.op === 'move' && (p.group === null || g)) {
       checkOrd(p.bot, p.chat)
@@ -103,8 +106,9 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
     } else if (p.op === 'reorderGroupsExact') {
       if (r.prefs.groupSort !== 'manual' || p.group !== null) bad('仅手动模式可拖动排序')
       const ids = strings(p.groups, '分组顺序'),
-        before = s.groups.map((x) => x.id)
-      if (ids.length !== before.length || ids.some((id) => !before.includes(id)))
+        before = s.groups.map((x) => x.id),
+        beforeSet = new Set(before)
+      if (ids.length !== before.length || ids.some((id) => !beforeSet.has(id)))
         bad('分组列表已变化，请刷新后重试')
       if (JSON.stringify(ids) === JSON.stringify(before)) return false
       const by = new Map(s.groups.map((x) => [x.id, x]))
@@ -116,11 +120,11 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
       if ((g?.sort ?? r.prefs.chatSort) !== 'manual') bad('仅手动模式可拖动排序')
       const ids = strings(p.chats, '会话顺序'),
         live = await rows(p.bot),
-        before = visibleOrder(live, s, p.group).map((c) => c.id)
-      if (ids.length !== before.length || ids.some((id) => !before.includes(id)))
+        before = visibleOrder(live, s, p.group).map((c) => c.id),
+        target = new Set(before)
+      if (ids.length !== before.length || ids.some((id) => !target.has(id)))
         bad('组内会话列表已变化，请刷新后重试')
       if (JSON.stringify(ids) === JSON.stringify(before)) return false
-      const target = new Set(before)
       let i = 0
       const order = s.order.map((id) => (target.has(id) ? ids[i++] : id))
       order.push(...ids.slice(i))
@@ -146,7 +150,8 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
         j = i + (p.direction === 'up' ? -1 : 1)
       if (i < 0 || j < 0 || j >= a.length) bad('会话不在当前组或已到边界')
       ;[a[i], a[j]] = [a[j], a[i]]
-      s.order = [...s.order.filter((x) => !a.includes(x)), ...a]
+      const target = new Set(a)
+      s.order = [...s.order.filter((x) => !target.has(x)), ...a]
     } else bad('分组不存在或操作无效')
     return true
   }

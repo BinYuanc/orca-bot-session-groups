@@ -6,7 +6,7 @@ function openChat(c) {
 }
 // Unique success path for panel tree, waiting, Bento and numbered navigation. No optimistic selection.
 async function openSession(name, p, target, failure, onFailure) {
-  if (busy || !view) return;
+  if (busy || !view) return false;
   const origin = current,
     source = view,
     ticket = serial,
@@ -15,16 +15,18 @@ async function openSession(name, p, target, failure, onFailure) {
   lock(true);
   try {
     const result = name === 'openSlot' ? await jumpRpc(name, p, 32000) : await api(name, p);
-    if (!live()) return;
+    if (!live()) return false;
     if (result?.ok !== true) throw Error(failure);
     selectedTarget = chosen;
     paintChatSelection();
     say('已打开原会话', false, true);
+    return true;
   } catch (e) {
     if (live()) {
       say(e.message || failure, true);
       onFailure?.();
     }
+    return false;
   } finally {
     if (live()) {
       lock(false);
@@ -46,4 +48,5 @@ function paintChatSelection() {
     home
       .querySelector('.home-open')
       ?.setAttribute('aria-pressed', String(isSelected(current, home.dataset.homechat)));
+  syncFlowLines();
 }
