@@ -40,6 +40,7 @@ function applyFlowAppearance(element, preference = flowPreference(), bot = '', c
   flowStyle(element, '--flow-duration', next.durationMs + 'ms');
   flowStyle(element, '--flow-custom', next.color);
   flowStyle(element, '--flow-branch-mask', flowBranchMask);
+  flowStyle(element, '--flow-elbow-mask', flowElbowMask);
   if (next.colorMode === 'custom') {
     const rgb = next.color.slice(1).match(/../g).map((hex) => parseInt(hex, 16));
     // Only near-white/light and near-black/dark need a visible contrasting edge.
@@ -126,17 +127,20 @@ function flowRibbonPoint(distance) {
   }
   return [7 + distance - turnEnd, 15, 1, 0];
 }
-// Shared raster mask for the 1px static branch and preview, derived from the same
-// points/radius as the live band. It creates no SVG nodes on inactive/working rows.
-const flowBranchMask = (() => {
+// The tree already draws a 1px vertical trunk. Draw only the elbow on a real
+// row; the isolated settings preview uses the full 1px track. Both masks and
+// the animated band use the same geometry, with no permanent endpoint dot.
+function flowTrackMask(includeTrunk) {
   const [sx, sy] = flowRibbonPoint(0);
   const [, by] = flowRibbonPoint(9);
   const [bx, ey] = flowRibbonPoint(9 + Math.PI * flowRibbonRadius / 2);
   const [ex] = flowRibbonPoint(flowRibbonTrackLength);
-  const curve = `M${sx} ${sy} V${by} A${flowRibbonRadius} ${flowRibbonRadius} 0 0 0 ${bx} ${ey} H${ex}`;
-  const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 19"><path d="${curve}" fill="none" stroke="white" stroke-width="1" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="1.25" fill="white"/></svg>`;
+  const begin = includeTrunk ? `M${sx} ${sy} V${by}` : `M${sx} ${by}`;
+  const curve = `${begin} A${flowRibbonRadius} ${flowRibbonRadius} 0 0 0 ${bx} ${ey} H${ex}`;
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 19"><path d="${curve}" fill="none" stroke="white" stroke-width="1" stroke-linecap="butt"/></svg>`;
   return 'url("' + 'data:image/svg+xml,' + encodeURIComponent(markup) + '")';
-})();
+}
+const flowBranchMask = flowTrackMask(true), flowElbowMask = flowTrackMask(false);
 
 // One closed, smoothly tapering silhouette; the round lead cap is a cubic
 // semicircle. Coordinates outside the track are clipped, rather than clamped

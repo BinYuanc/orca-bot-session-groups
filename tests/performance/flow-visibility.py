@@ -91,6 +91,17 @@ with sync_playwright() as pw:
  checks['legacy-migration']=migration
  def info():return page.evaluate('info()')
  def ready():page.wait_for_function("info().glints>0")
+ # Actual list geometry: the moving light and ordinary trunk must share a single
+ # physical centerline. A second static straight stroke or always-visible terminal
+ # dot creates a permanent wider band even during the blank phase.
+ page.evaluate('setupRows(3,false)');ready()
+ geometry=page.evaluate("""()=>{const row=list.querySelector('.row[data-flow-running=true]'),trunk=getComputedStyle(row,'::before'),branch=getComputedStyle(row,'::after'),svg=row.querySelector('.flow-glint'),glint=getComputedStyle(svg),body=getComputedStyle(svg.querySelector('.flow-ribbon-body')),mask=decodeURIComponent(branch.maskImage);return{trunkCenter:parseFloat(trunk.left)+parseFloat(trunk.borderLeftWidth)/2,glintCenter:parseFloat(glint.left)+flowRibbonPoint(0)[0],branchCenter:parseFloat(branch.left)+flowRibbonPoint(0)[0],trunkWidth:parseFloat(trunk.borderLeftWidth),bodyEdge:parseFloat(body.strokeWidth),mask,baseColor:branch.backgroundColor,trunkColor:trunk.borderLeftColor}}""")
+ assert abs(geometry['trunkCenter']-geometry['glintCenter'])<.01 and abs(geometry['trunkCenter']-geometry['branchCenter'])<.01,geometry
+ assert geometry['trunkWidth']==1 and geometry['bodyEdge']<=.1 and '<circle' not in geometry['mask'] and ' V' not in geometry['mask'] and ' V10' not in geometry['mask'],geometry
+ assert geometry['baseColor']==geometry['trunkColor'],geometry
+ last_join=page.evaluate("""()=>{const r=list.querySelector('.row.last[data-flow-running=true]'),v=getComputedStyle(r,'::before'),e=getComputedStyle(r,'::after');return {trunkEnd:parseFloat(v.top)+parseFloat(v.height),elbowStart:parseFloat(e.top)+flowRibbonPoint(9)[1]}}""")
+ assert abs(last_join['trunkEnd']-last_join['elbowStart'])<.1,last_join
+ checks['one-static-centerline']={**geometry,**last_join}
  for n,v in [(3,False),(30,False),(1000,True)]:
   ms=page.evaluate('(x)=>setupRows(...x)',[n,v]);ready();state=info()
   assert 0<state['glints']==min(8,state['visible']) and state['glintDOM']==state['glints'] and state['svg']==0

@@ -6,6 +6,8 @@
   --flow-session-lightness: 42%;
   --flow-duration: 4200ms;
   --flow-custom: #20814f;
+  /* Align SVG x=2 with the existing trunk left=-9, width=1. */
+  --flow-row-left: -10.5px;
 }
 :root.dark {
   --flow-neutral: #82b39b;
@@ -16,7 +18,6 @@
 #list section.g > .row[data-flow-running='true'],
 .flow-preview-branch {
   --flow-source: var(--group-color, var(--flow-neutral));
-  --flow-jade: color-mix(in srgb, var(--flow-source) 86%, var(--flow-ink));
   --flow-jade-tail: color-mix(in srgb, var(--flow-source) 88%, var(--flow-ink));
   --flow-jade-head: color-mix(in srgb, var(--flow-source) 66%, var(--flow-ink));
 }
@@ -43,27 +44,39 @@
   border-top-color: color-mix(in srgb, var(--chat-color, var(--tree)) 76%, var(--tree));
 }
 /* The entered color remains the ribbon core. Near white on light and near
-   black on dark get only a contrasting edge, endpoint and brighter head. */
+   black on dark get a subtle contrasting edge and brighter head. */
 :root:not(.dark)[data-flow-color-mode='custom'][data-flow-custom-contrast='light'] #list section.g > .row[data-flow-running='true'],
 :root:not(.dark) .flow-preview-branch[data-flow-color-mode='custom'][data-flow-custom-contrast='light'],
 :root.dark[data-flow-color-mode='custom'][data-flow-custom-contrast='dark'] #list section.g > .row[data-flow-running='true'],
 :root.dark .flow-preview-branch[data-flow-color-mode='custom'][data-flow-custom-contrast='dark'] {
-  --flow-jade: color-mix(in srgb, var(--flow-source) 54%, var(--flow-ink));
   --flow-jade-head: color-mix(in srgb, var(--flow-source) 46%, var(--flow-ink));
   --flow-halo: color-mix(in srgb, var(--flow-source) 48%, var(--flow-ink));
   --flow-halo-opacity: 0.6;
 }
 
-/* Existing group trunk stays quiet. A fine green connection and terminal dot
-   identify a working row even when its moving ribbon is outside the view budget. */
+/* The ordinary trunk is the only straight base stroke. The elbow begins at
+   the same centerline and uses the same quiet 1px color. Only the moving band
+   is highlighted; no always-on extra line or terminal dot. */
 :root[data-flow='true'] #list section.g > .row[data-flow-running='true']::after {
-  left: -11px;
+  left: var(--flow-row-left);
   top: calc(50% - 15px);
   width: 15px;
   height: 19px;
   border: 0;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--flow-jade) 44%, var(--tree)), var(--flow-jade));
-  mask: var(--flow-branch-mask) center / 100% 100% no-repeat;
+  background: color-mix(in srgb, var(--group-color) 30%, var(--tree));
+  mask: var(--flow-elbow-mask) center / 100% 100% no-repeat;
+}
+
+/* The last child's trunk stops at the start of the turn instead of
+   continuing behind the curved branch and making a second visible stroke. */
+:root[data-flow='true'] #list section.g > .row.last[data-flow-running='true']::before {
+  height: calc(50% - 2px);
+}
+:root[data-flow='true'] #list section.g:hover > .row[data-flow-running='true']::after {
+  background: color-mix(in srgb, var(--group-color) 62%, var(--tree));
+}
+:root[data-flow='true'] #list section.g > .row[data-flow-running='true'][data-chat-color='custom']::after {
+  background: color-mix(in srgb, var(--chat-color, var(--tree)) 76%, var(--tree));
 }
 
 @property --jade-flow-position {
@@ -80,7 +93,7 @@
   position: absolute;
   pointer-events: none;
   top: calc(50% - 15px);
-  left: -11px;
+  left: var(--flow-row-left);
   width: 15px;
   height: 19px;
   overflow: visible;
@@ -102,7 +115,7 @@
   inset: 0;
   width: 30px;
   height: 38px;
-  background: linear-gradient(135deg, color-mix(in srgb, var(--flow-jade) 44%, var(--tree)), var(--flow-jade));
+  background: color-mix(in srgb, var(--group-color, var(--flow-neutral)) 30%, var(--tree));
   mask: var(--flow-branch-mask) center / 100% 100% no-repeat;
 }
 :root[data-window-active='true']
@@ -123,7 +136,7 @@
 /* A single tapered silhouette with a real alpha gradient, not a stack of equal
    dashes. Head speed follows equal arc lengths in the once-generated keyframes. */
 .flow-glint .flow-ribbon-body {
-  stroke-width: 0.23px;
+  stroke-width: 0.08px;
   stroke-opacity: var(--flow-halo-opacity, 0.14);
   stroke-linejoin: round;
   opacity: 0;
