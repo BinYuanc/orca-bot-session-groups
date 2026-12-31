@@ -34,6 +34,19 @@
   };
   const apply = () => {
     const gain = 0.45 + 0.8 * cp;
+    if (selectedPetPack()) {
+      const moving = petPackState.gazeActive && !motionMedia.matches;
+      setShift(
+        avatar,
+        moving ? cx * 1.4 * gain : 0,
+        moving ? cy * 1.05 * gain : 0,
+        moving ? cx * 2.8 * gain : 0,
+        false,
+      );
+      sx = sy = 0;
+      robot.style.transform = '';
+      return;
+    }
     // Curved spherical arc: gentle downward tuck on extreme left/right gaze
     const arcY = cx * cx * 0.38 * gain;
     setShift(body, cx * 0.85 * gain, cy * 0.6 * gain, 0, true);
@@ -91,6 +104,7 @@
     apply();
   };
   const reset = () => {
+    endPetPackGaze();
     tx = 0;
     ty = 0;
     tp = 0;
@@ -136,6 +150,11 @@
     'pointermove',
     (e) => {
       if (motionMedia.matches || e.pointerType === 'touch' || document.hidden) return;
+      if (selectedPetPack() && !petPackVisibleNow()) {
+        stop();
+        zero();
+        return;
+      }
       // Only react when cursor is at or above 主聊天 (pinned home row) / header zone
       const zoneEl = list.querySelector('.pinned') || $('pixel-header');
       const zoneBottom = zoneEl ? zoneEl.getBoundingClientRect().bottom + 6 : 160;
@@ -161,6 +180,11 @@
       tx = dx;
       ty = dy;
       tp = Math.pow(Math.max(0, 1 - dist / 190), 1.15);
+      if (selectedPetPack()) {
+        notePetPackPointer();
+        // Direction art changes first. The existing spring eases the body after it.
+        setPetPackGaze(dx, dy);
+      }
       schedule();
     },
     { passive: true },

@@ -20,7 +20,7 @@ function drawAbout() {
   stage.setAttribute('role', 'img');
   stage.setAttribute('aria-label', text);
   stage.append(tag('div', 'about-plain', text));
-  page.append(stage, tag('div', 'about-version', '会话分组 · v0.3.7'));
+  page.append(stage, tag('div', 'about-version', '会话分组 · v' + /* @plugin-version */ '0.0.0'));
   const edit = tag('div', 'about-editor');
   if (aboutEditing) {
     const input = tag('input', 'about-input');

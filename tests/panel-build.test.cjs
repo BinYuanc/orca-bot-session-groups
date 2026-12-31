@@ -17,9 +17,11 @@ test('tracked Orca HTML is reproducible from every domain source', () => {
 test('domain build detects stale generated file and unlisted files; regeneration is exact', t => {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'orca-domain-build-'));
   t.after(() => fs.rmSync(temp, {recursive: true, force: true}));
-  for (const name of ['panel', 'design-assets']) fs.cpSync(path.join(root, name), path.join(temp, name), {recursive: true});
+  for (const name of ['panel', 'design-assets', 'src/domain-model']) fs.cpSync(path.join(root, name), path.join(temp, name), {recursive: true});
   fs.mkdirSync(path.join(temp, 'tools'));
   fs.copyFileSync(path.join(root, script), path.join(temp, script));
+  fs.copyFileSync(path.join(root, 'orca-plugin.json'), path.join(temp, 'orca-plugin.json'));
+  fs.copyFileSync(path.join(root, 'tools/build-pet-catalog.cjs'), path.join(temp, 'tools/build-pet-catalog.cjs'));
   const html = path.join(temp, 'panel/index.html');
   const original = fs.readFileSync(html);
   fs.appendFileSync(html, '<!-- stale -->');

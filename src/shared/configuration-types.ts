@@ -9,6 +9,7 @@ export const defaults = {
   aboutText: '会话分组',
   theme: 'system',
   scene: 'auto',
+  selectedPetId: 'classic',
   avatar: { default: '', busy: '', waiting: '', sleep: '' }
 }
 export type Prefs = typeof defaults

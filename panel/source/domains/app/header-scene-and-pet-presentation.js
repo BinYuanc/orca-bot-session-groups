@@ -28,7 +28,7 @@ function renderHeaderDecor() {
     robot.setAttribute('aria-label', moodLabels[decorMood] + '；点击打招呼');
     robot.title = moodLabels[decorMood] + ' · 点击打招呼';
   }
-  syncRobotAvatar(result.mood);
+  syncRobotAvatar(result.mood, visible);
   if (!visible || motionMedia.matches) {
     stopMeteor();
     return;

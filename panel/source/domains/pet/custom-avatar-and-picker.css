@@ -89,3 +89,68 @@
 .settings-page .avatar-setting-row + button {
   margin-top: 12px;
 }
+.pet-pack-frame {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.pixel-robot[data-pet-pack] .robot-avatar {
+  transform-origin: center bottom;
+  overflow: visible;
+  transition: transform 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-robot[data-pet-pack] .robot-avatar {
+    transition: none;
+    transform: none !important;
+  }
+}
+.pet-pack-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
+  gap: 8px;
+  margin: 12px 0;
+}
+.pet-pack-choice {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 5px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card-base);
+  color: var(--fg);
+  cursor: pointer;
+}
+.pet-pack-choice:focus-visible,
+.pet-pack-choice:hover {
+  border-color: var(--accent);
+}
+.pet-pack-choice[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card-base));
+  box-shadow: inset 0 0 0 1px var(--accent);
+  font-weight: 600;
+}
+.pet-pack-choice-preview {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+}
+.pet-pack-choice-preview svg,
+.pet-pack-choice-preview .user-icon {
+  width: 48px;
+  height: 48px;
+}
+.pet-pack-choice-name {
+  max-width: 100%;
+  font-size: 12px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}

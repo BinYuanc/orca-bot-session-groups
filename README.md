@@ -1,4 +1,4 @@
-# Orca 会话分组 · 0.3.7
+# Orca 会话分组 · 0.3.8 候选
 本机 Windows 插件源码的唯一 Git 维护仓库。历史见 [VERSION_HISTORY.md](VERSION_HISTORY.md)；旧候选目录与历史原始证据只供追溯，不继续开发、不复制目录发新版本。
 
 ## 现行功能
@@ -6,7 +6,7 @@
 
 ## 源码与验证
 
-**AI/开发者先读 [代码地图](docs/CODE-MAP.md)**，按功能域直接定位。开发约束见 [AGENTS.md](AGENTS.md)。
+**AI/开发者先读 [代码地图](docs/CODE-MAP.md)**；添加新宠物见 [宠物包协议](docs/PET-PACK.md)，按功能域直接定位。开发约束见 [AGENTS.md](AGENTS.md)。
 
 - `panel/source/domains/`：按任务聚合 HTML、CSS、JS。宠物在 `pet/`、粒子在 `about/`、天空在 `sky/`；其他功能各归其域。
 - `panel/index.html`：生成的 Orca 运行入口，禁止手改。`node tools/build-panel.cjs` 构建，`node tools/build-panel.cjs --check` 检查源码/产物一致和覆盖率。

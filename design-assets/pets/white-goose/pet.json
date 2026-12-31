@@ -1,0 +1,115 @@
+{
+  "schemaVersion": 1,
+  "id": "white-goose",
+  "displayName": "橙围巾小白鹅",
+  "preview": "neutral",
+  "frames": {
+    "look-up-left": "look-up-left.webp",
+    "look-up": "look-up.webp",
+    "look-up-right": "look-up-right.webp",
+    "look-left": "look-left.webp",
+    "neutral": "neutral.webp",
+    "look-right": "look-right.webp",
+    "look-down-left": "look-down-left.webp",
+    "look-down": "look-down.webp",
+    "look-down-right": "look-down-right.webp",
+    "wave": "wave.webp",
+    "point": "point.webp",
+    "book": "book.webp",
+    "sit": "sit.webp",
+    "sleep": "sleep.webp",
+    "think": "think.webp",
+    "happy": "happy.webp"
+  },
+  "gaze": {
+    "center": "neutral",
+    "up": "look-up",
+    "upRight": "look-up-right",
+    "right": "look-right",
+    "downRight": "look-down-right",
+    "down": "look-down",
+    "downLeft": "look-down-left",
+    "left": "look-left",
+    "upLeft": "look-up-left"
+  },
+  "animations": {
+    "idle": {
+      "frames": [
+        "neutral"
+      ],
+      "frameMs": 1200,
+      "loop": false
+    },
+    "busy": {
+      "frames": [
+        "think"
+      ],
+      "frameMs": 1200,
+      "loop": false
+    },
+    "waiting": {
+      "frames": [
+        "point"
+      ],
+      "frameMs": 1200,
+      "loop": false
+    },
+    "sleep": {
+      "frames": [
+        "sleep"
+      ],
+      "frameMs": 1200,
+      "loop": false
+    },
+    "wave": {
+      "frames": [
+        "wave"
+      ],
+      "frameMs": 1400,
+      "loop": false
+    },
+    "point": {
+      "frames": [
+        "point"
+      ],
+      "frameMs": 1400,
+      "loop": false
+    },
+    "book": {
+      "frames": [
+        "book"
+      ],
+      "frameMs": 1500,
+      "loop": false
+    },
+    "sit": {
+      "frames": [
+        "sit"
+      ],
+      "frameMs": 1500,
+      "loop": false
+    },
+    "happy": {
+      "frames": [
+        "happy"
+      ],
+      "frameMs": 1400,
+      "loop": false
+    },
+    "thinking": {
+      "frames": [
+        "think"
+      ],
+      "frameMs": 1400,
+      "loop": false
+    }
+  },
+  "clickActions": [
+    "wave",
+    "point",
+    "book",
+    "sit",
+    "happy",
+    "thinking"
+  ]
+}

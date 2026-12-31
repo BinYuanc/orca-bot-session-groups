@@ -54,6 +54,31 @@ function settingsPage() {
   }
   if (settingsMode === 'avatar') {
     const config = avatarValue();
+    const selected = selectedPetPack()?.id || 'classic';
+    const packChoices = tag('div', 'pet-pack-choices');
+    packChoices.setAttribute('role', 'group');
+    packChoices.setAttribute('aria-label', '选择机器人形象');
+    const addPetChoice = (id, name, artwork) => {
+      const choice = btn('', () => selectPetPack(id), 'pet-pack-choice', '选择形象 ' + name);
+      choice.dataset.packId = id;
+      choice.setAttribute('aria-pressed', String(selected === id));
+      const preview = tag('span', 'pet-pack-choice-preview');
+      preview.append(artwork);
+      choice.append(preview, tag('span', 'pet-pack-choice-name', name));
+      packChoices.append(choice);
+    };
+    const classicImage = avatarFor('default', config);
+    addPetChoice(
+      'classic',
+      '经典 / 自定义',
+      classicImage ? icon(classicImage) : $('pixel-robot').querySelector('svg').cloneNode(true),
+    );
+    for (const pack of builtInPetPacks) addPetChoice(pack.id, pack.displayName, petPackPreview(pack));
+    page.append(packChoices);
+    if (selected !== 'classic') {
+      page.append(tag('p', 'help', '动态形象随会话状态变化。经典自定义图片仍保留，随时可切回。'));
+      return;
+    }
     page.append(
       tag(
         'p',

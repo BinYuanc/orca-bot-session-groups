@@ -25,6 +25,8 @@
 
 ## 如何换机器人（维护入口）
 
+新增完整动画形象先读 [宠物包协议](PET-PACK.md)：只需增加 `design-assets/pets/<id>/` 数据与图像，通用播放器按契约加载。
+
 只换图片：插件设置 → 机器人形象，默认、忙碌、等你、睡眠四种状态支持独立图片，缺少状态图用默认图。开发新内置宠物：在 `panel/source/domains/pet/` 修改造型、视觉和互动文件；从 `app/header-scene-and-pet-presentation.js` 读取状态传递协议，以 `idle/busy/waiting/sleep` 和 `data-mood` 为现有契约。状态来源、授权和分组不归宠物所有。若修改模板，保持面板引用的 `#pixel-robot`、`#robot-avatar` 和相关可访问性契约，或显式更新所有调用及测试。当前是源码级域隔离，仍是 Orca 的单页 classic script 运行方式；并非第三方 JS 热加载接口。
 
 ## 分层和单源：底座不认识下游

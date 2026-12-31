@@ -24,12 +24,23 @@ export function createSessionDirectory(run: RunOrcaCommand) {
     if (!arg(id) || !bots.has(id)) bad('请选择当前列表中的本机 Bot')
     return bots.get(id)!
   }
+  const ensureOwner = async (id: any) => {
+    if (!arg(id) || !bots.has(id)) {
+      if (arg(id)) await refreshBots()
+      return owner(id)
+    }
+    return owner(id)
+  }
   const rows = async (bot: string) => {
     const a = await run(['bot', 'chats', '--bot', owner(bot)])
     if (!Array.isArray(a.chats)) bad('会话列表格式异常')
     const c = a.chats.filter((x: Obj) => x && !x.closed && arg(x.id)).map(project)
     members.set(bot, c)
     return c
+  }
+  const ensureMembers = async (bot: string, ids: unknown[] = []) => {
+    if (!members.has(bot) || ids.some((id) => arg(id) && !members.get(bot)?.some((x) => x.id === id)))
+      await rows(bot)
   }
   const known = (bot: string, id: any) => {
     const c = members.get(bot)?.find((x) => x.id === id)
@@ -62,9 +73,10 @@ export function createSessionDirectory(run: RunOrcaCommand) {
     return [...bots].map(([id, name]) => ({ id, name }))
   }
   async function open(p: Obj) {
-    const n = owner(p.bot)
-    known(p.bot, p.chat)
-    await run(['bot', 'chats', 'open', p.chat, '--bot', n, '--focus'])
+    const n = await ensureOwner(p.bot)
+    await ensureMembers(p.bot, [p.chat])
+    const c = known(p.bot, p.chat)
+    await run(['bot', 'chats', 'open', c.id, '--bot', n, '--focus'])
     return { ok: true }
   }
   async function openTarget(p: Obj) {
@@ -78,6 +90,8 @@ export function createSessionDirectory(run: RunOrcaCommand) {
     run,
     rows,
     owner,
+    ensureOwner,
+    ensureMembers,
     known,
     checkOrd,
     refreshBots,

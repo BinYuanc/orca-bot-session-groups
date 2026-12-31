@@ -57,6 +57,7 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
     if (!Object.prototype.hasOwnProperty.call(x.preferences, 'theme')) p.theme = r.prefs.theme
     if (!Object.prototype.hasOwnProperty.call(x.preferences, 'scene')) p.scene = r.prefs.scene
     if (!Object.prototype.hasOwnProperty.call(x.preferences, 'avatar')) p.avatar = r.prefs.avatar
+    if (!Object.hasOwn(x.preferences, 'selectedPetId')) p.selectedPetId = r.prefs.selectedPetId
     const slots = x.slots === undefined ? r.slots : validSlots(x.slots)
     let groups = 0,
       links = 0,
@@ -246,7 +247,7 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
         oldLinks,
         oldHidden,
         changedBots,
-        settings: JSON.stringify(r.prefs) !== JSON.stringify(p),
+        settings: (Object.keys(defaults) as (keyof Prefs)[]).some((k) => !samePref(r.prefs[k], p[k])),
         details,
         detailCount
       },

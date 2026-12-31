@@ -22,7 +22,7 @@ const visibleOrder = (rows: Chat[], s: State, group: string | null) => {
 
 export function createGroupCommands(store: PluginStateStore, directory: SessionDirectory) {
   const { serialize, root, getState, writeState, commit } = store
-  const { members, rows, owner, checkOrd } = directory
+  const { members, rows, ensureOwner, ensureMembers, checkOrd } = directory
   const mutate = async (r: Root, s: State, p: Obj) => {
     const g = s.groups.find((v) => v.id === p.group),
       unique = (n: string) =>
@@ -152,10 +152,14 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
   }
   async function change(p: Obj) {
     return serialize(async () => {
-      owner(p.bot)
+      await ensureOwner(p.bot)
       const r = await root(),
         s = await getState(r, p.bot)
       if (s.rev !== p.rev) bad('分组已在别处更新，请刷新后重试')
+      if (['chatIcon', 'hide', 'restore', 'move', 'reorderChat', 'batchMove', 'batchHide', 'batchRestore'].includes(p.op)) {
+        const ids = Array.isArray(p.chats) ? p.chats : p.chat !== undefined ? [p.chat] : []
+        await ensureMembers(p.bot, ids)
+      }
       if (!(await mutate(r, s, p))) return s
       s.rev++
       writeState(r, p.bot, s)

@@ -5,9 +5,15 @@ const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
 const vm = require('node:vm');
+const { buildPetCatalog, renderRegistry } = require('./build-pet-catalog.cjs');
 const root = path.resolve(__dirname, '..');
 const source = path.join(root, 'panel', 'source');
 const output = path.join(root, 'panel', 'index.html');
+const registryOutput = path.join(root,'src/domain-model/pet-pack-registry.generated.ts');
+const pluginVersion = JSON.parse(fs.readFileSync(path.join(root, "orca-plugin.json"), "utf8")).version;
+if (!/^\d+\.\d+\.\d+$/.test(pluginVersion)) throw Error("Invalid plugin version");
+const petCatalog = buildPetCatalog(root);
+const registryContent = renderRegistry(petCatalog);
 const read = name => {
   const file = path.resolve(source, name);
   if (!file.startsWith(source + path.sep)) throw Error('Invalid source path: ' + name);
@@ -55,7 +61,15 @@ function build() {
     }
     return css;
   }).join('');
-  const scripts = scriptOrder.map(read).join('');
+  const scripts = scriptOrder.map(name => {
+    const content = read(name);
+    if(name === 'domains/about/editable-about-page.js') return replaceOnce(content, "/* @plugin-version */ '0.0.0'", JSON.stringify(pluginVersion));
+    if(name === 'domains/foundation/pet-pack-catalog.js') {
+      const encoded = JSON.stringify(petCatalog.packs).replace(/</g, '\\u003c');
+      return replaceOnce(content, '/* @pet-packs */ []', encoded);
+    }
+    return content;
+  }).join('');
   const state = read('domains/foundation/scene-and-mascot-state.js').replace(/\r?\n/g, '\r\n');
   new vm.Script(state, {filename: 'scene-and-mascot-state.js'});
   new vm.Script(scripts, {filename: 'panel-domain-scripts.js'});
@@ -70,11 +84,12 @@ function build() {
 const content = build();
 const hash = crypto.createHash('sha256').update(content).digest('hex');
 if (process.argv.includes('--check')) {
-  if (!fs.existsSync(output) || !fs.readFileSync(output).equals(content)) {
-    console.error('STALE panel/index.html; run: node tools/build-panel.cjs');
+  if (!fs.existsSync(output) || !fs.readFileSync(output).equals(content) || !fs.existsSync(registryOutput) || !fs.readFileSync(registryOutput).equals(registryContent)) {
+    console.error('STALE panel/index.html or pet registry; run: node tools/build-panel.cjs');
     process.exitCode = 1;
   } else console.log(`PASS generated panel matches source (${content.length} bytes; SHA-256 ${hash})`);
 } else {
+  fs.writeFileSync(registryOutput, registryContent);
   fs.writeFileSync(output, content);
   console.log(`Built panel/index.html (${content.length} bytes; SHA-256 ${hash})`);
 }
