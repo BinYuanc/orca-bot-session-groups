@@ -3230,9 +3230,12 @@ svg {
   color: var(--group-color);
   flex: none;
 }
+:root {
+  --tree-row-indent: 25px;
+}
 .row {
   min-height: 31px;
-  margin: 1px 0 0 25px;
+  margin: 1px 0 0 var(--tree-row-indent);
   padding: 0 5px 0 8px;
   border-radius: 7px;
 }
@@ -3349,8 +3352,10 @@ svg {
   .g .fold {
     gap: 4px;
   }
+  :root {
+    --tree-row-indent: 22px;
+  }
   .row {
-    margin-left: 22px;
     padding-left: 6px;
   }
   .row .open {
@@ -5114,8 +5119,11 @@ section.g:hover .row::after {
   --flow-session-lightness: 42%;
   --flow-duration: 4200ms;
   --flow-custom: #20814f;
-  /* Align SVG x=2 with the existing trunk left=-9, width=1. */
+  /* Every rail, elbow and light uses SVG x=2 on this fixed-width track. */
   --flow-row-left: -10.5px;
+  --flow-row-width: 15px;
+  --flow-row-height: 19px;
+  --flow-row-top: calc(50% - 15px);
 }
 :root.dark {
   --flow-neutral: #82b39b;
@@ -5148,9 +5156,6 @@ section.g:hover .row::after {
   #list section.g > .row[data-flow-running='true'][data-chat-color='custom'] {
   --flow-source: var(--chat-color, var(--flow-neutral));
 }
-#list section.g > .row[data-chat-color='custom']::after {
-  border-top-color: color-mix(in srgb, var(--chat-color, var(--tree)) 76%, var(--tree));
-}
 /* The entered color remains the ribbon core. Near white on light and near
    black on dark get a subtle contrasting edge and brighter head. */
 :root:not(.dark)[data-flow-color-mode='custom'][data-flow-custom-contrast='light'] #list section.g > .row[data-flow-running='true'],
@@ -5162,28 +5167,36 @@ section.g:hover .row::after {
   --flow-halo-opacity: 0.6;
 }
 
-/* The ordinary trunk is the only straight base stroke. The elbow begins at
-   the same centerline and uses the same quiet 1px color. Only the moving band
-   is highlighted; no always-on extra line or terminal dot. */
-:root[data-flow='true'] #list section.g > .row[data-flow-running='true']::after {
+/* One quiet base geometry for all session states. Both static masks and the
+   moving ribbon use the same SVG coordinates, including at fractional zoom.
+   A running/completed transition never changes tree shape or thickness. */
+#list section.g {
+  --flow-track-color: color-mix(in srgb, var(--group-color) 30%, var(--tree));
+}
+#list section.g:hover {
+  --flow-track-color: color-mix(in srgb, var(--group-color) 62%, var(--tree));
+}
+#list section.g > .row::before,
+#list section.g > .row::after {
   left: var(--flow-row-left);
-  top: calc(50% - 15px);
-  width: 15px;
-  height: 19px;
+  width: var(--flow-row-width);
   border: 0;
-  background: color-mix(in srgb, var(--group-color) 30%, var(--tree));
+  background: var(--flow-track-color);
+  transition: background-color 160ms ease;
+}
+#list section.g > .row::before {
+  mask: var(--flow-rail-mask) center / 100% 100% no-repeat;
+}
+#list section.g > .row::after {
+  top: var(--flow-row-top);
+  height: var(--flow-row-height);
   mask: var(--flow-elbow-mask) center / 100% 100% no-repeat;
 }
-
-/* The last child's trunk stops at the start of the turn instead of
-   continuing behind the curved branch and making a second visible stroke. */
-:root[data-flow='true'] #list section.g > .row.last[data-flow-running='true']::before {
+/* Stop the final trunk at the start of the elbow, never paint behind it. */
+#list section.g > .row.last::before {
   height: calc(50% - 2px);
 }
-:root[data-flow='true'] #list section.g:hover > .row[data-flow-running='true']::after {
-  background: color-mix(in srgb, var(--group-color) 62%, var(--tree));
-}
-:root[data-flow='true'] #list section.g > .row[data-flow-running='true'][data-chat-color='custom']::after {
+#list section.g > .row[data-chat-color='custom']::after {
   background: color-mix(in srgb, var(--chat-color, var(--tree)) 76%, var(--tree));
 }
 
@@ -5200,10 +5213,10 @@ section.g:hover .row::after {
   display: block;
   position: absolute;
   pointer-events: none;
-  top: calc(50% - 15px);
+  top: var(--flow-row-top);
   left: var(--flow-row-left);
-  width: 15px;
-  height: 19px;
+  width: var(--flow-row-width);
+  height: var(--flow-row-height);
   overflow: visible;
 }
 
@@ -5268,6 +5281,11 @@ section.g:hover .row::after {
   animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
+  #list section.g > .row::before,
+  #list section.g > .row::after,
+  #list section.g > .virtual-spacer::before {
+    transition: none;
+  }
   .flow-glint {
     display: none !important;
   }
@@ -5395,15 +5413,13 @@ section.g:hover .row::after {
 .g[data-virtual='true'] > .virtual-spacer::before {
   content: '';
   position: absolute;
-  left: 16px;
+  left: calc(var(--tree-row-indent) + var(--flow-row-left));
+  width: var(--flow-row-width);
   top: 0;
   bottom: 0;
-  border-left: 1px solid color-mix(in srgb, var(--group-color) 30%, var(--tree));
-}
-@media (max-width: 320px) {
-  .g[data-virtual='true'] > .virtual-spacer::before {
-    left: 13px;
-  }
+  background: var(--flow-track-color);
+  mask: var(--flow-rail-mask) center / 100% 100% no-repeat;
+  transition: background-color 160ms ease;
 }
 #list:has(> .g[data-virtual='true']) {
   overflow-anchor: none;
@@ -9058,8 +9074,8 @@ function closeGroupMenu(restore = true) {
     if (restore) old.trigger.focus();
   }
 }
-// Non-modal menus exist inside this document only. Closing on a genuine outside
-// pointer/click never captures the intended action of another control.
+// Non-modal menus dismiss on outside interaction without swallowing the action.
+// In-frame clicks bubble here; host-frame clicks may only transfer window focus.
 function dismissOverflowOnOutside(event) {
   if (!groupMenu || !(event.target instanceof Node)) return;
   const overlay = document.getElementById('group-menu-overlay');
@@ -9069,6 +9085,11 @@ function dismissOverflowOnOutside(event) {
 }
 document.addEventListener('pointerdown', dismissOverflowOnOutside, true);
 document.addEventListener('click', dismissOverflowOnOutside, true);
+// Window blur (not descendant focusout) covers host focus transfers. Never
+// restore the trigger or steal the host click, and leave guarded settings drafts alone.
+window.addEventListener('blur', () => {
+  if (groupMenu) closeGroupMenu(false);
+});
 
 function openMenuSurface(kind, label, ev, anchor) {
   if (busy) return null;
@@ -10729,7 +10750,7 @@ function drawAbout() {
   stage.setAttribute('role', 'img');
   stage.setAttribute('aria-label', text);
   stage.append(tag('div', 'about-plain', text));
-  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.5.1"));
+  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.5.2"));
   const edit = tag('div', 'about-editor');
   if (aboutEditing) {
     const input = tag('input', 'about-input');
@@ -13115,6 +13136,7 @@ function applyFlowAppearance(element, preference = flowPreference(), bot = '', c
   flowStyle(element, '--flow-custom', next.color);
   flowStyle(element, '--flow-branch-mask', flowBranchMask);
   flowStyle(element, '--flow-elbow-mask', flowElbowMask);
+  flowStyle(element, '--flow-rail-mask', flowRailMask);
   if (next.colorMode === 'custom') {
     const rgb = next.color.slice(1).match(/../g).map((hex) => parseInt(hex, 16));
     // Only near-white/light and near-black/dark need a visible contrasting edge.
@@ -13211,10 +13233,18 @@ function flowTrackMask(includeTrunk) {
   const [ex] = flowRibbonPoint(flowRibbonTrackLength);
   const begin = includeTrunk ? `M${sx} ${sy} V${by}` : `M${sx} ${by}`;
   const curve = `${begin} A${flowRibbonRadius} ${flowRibbonRadius} 0 0 0 ${bx} ${ey} H${ex}`;
-  const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 19"><path d="${curve}" fill="none" stroke="white" stroke-width="1" stroke-linecap="butt"/></svg>`;
+  return flowSvgMask(curve, 19);
+}
+// The straight rail uses the same SVG x coordinate and 1-unit width as the
+// elbow and ribbon. Unlike CSS borders, these do not quantize their geometry
+// independently when Chromium applies a non-integer page zoom.
+function flowSvgMask(path, height, stretch = false) {
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 ${height}"${stretch ? ' preserveAspectRatio="none"' : ''}><path d="${path}" fill="none" stroke="white" stroke-width="1" stroke-linecap="butt"/></svg>`;
   return 'url("' + 'data:image/svg+xml,' + encodeURIComponent(markup) + '")';
 }
-const flowBranchMask = flowTrackMask(true), flowElbowMask = flowTrackMask(false);
+const flowBranchMask = flowTrackMask(true),
+  flowElbowMask = flowTrackMask(false),
+  flowRailMask = flowSvgMask(`M${flowRibbonPoint(0)[0]} 0 V1`, 1, true);
 
 // One closed, smoothly tapering silhouette; the round lead cap is a cubic
 // semicircle. Coordinates outside the track are clipped, rather than clamped
