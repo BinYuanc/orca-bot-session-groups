@@ -1,0 +1,28 @@
+.color-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.choice-option[data-swatch='gray'],
+.appearance-dot[data-swatch='gray'] {
+  --swatch: var(--muted);
+}
+.g[data-color='gray'] {
+  --group-color: var(--muted);
+  background: color-mix(in srgb, var(--fg) 4.5%, var(--card-base));
+  border: 1px solid color-mix(in srgb, var(--muted) 22%, transparent);
+}
+.choice-option[aria-pressed='true'] .color-swatch::before {
+  content: '✓';
+  position: absolute;
+  right: -4px;
+  top: -4px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: var(--card-base);
+  border: 1px solid var(--card-base);
+  font: 700 9px/11px system-ui;
+  z-index: 1;
+}

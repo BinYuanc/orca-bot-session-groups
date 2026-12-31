@@ -1,0 +1,189 @@
+.g {
+  --group-color: var(--muted);
+  margin: 0 0 13px;
+}
+.g[data-color='0'] {
+  --group-color: var(--folder-0);
+}
+.g[data-color='1'] {
+  --group-color: var(--folder-1);
+}
+.g[data-color='2'] {
+  --group-color: var(--folder-2);
+}
+.g[data-color='3'] {
+  --group-color: var(--folder-3);
+}
+.g[data-color='4'] {
+  --group-color: var(--folder-4);
+}
+.g[data-color='5'] {
+  --group-color: var(--folder-5);
+}
+.ghead {
+  display: flex;
+  align-items: center;
+  position: relative;
+  gap: 3px;
+  min-width: 0;
+  min-height: 35px;
+  border-radius: 7px;
+  border: 0;
+  background: color-mix(in srgb, var(--group-color) 7%, var(--folder-surface));
+  padding: 0 5px 0 7px;
+}
+.ghead:hover {
+  background: color-mix(in srgb, var(--group-color) 10%, var(--folder-surface));
+}
+.g:not([data-color]) .ghead {
+  background: color-mix(in srgb, var(--fg) 4%, var(--folder-surface));
+  border: 0;
+  box-shadow: none;
+  padding-right: 28px;
+}
+.fold,
+.open {
+  min-width: 0;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-align: left;
+  padding: 0;
+  min-height: 34px;
+}
+.fold .arrow {
+  color: var(--muted);
+  width: 12px;
+  height: 12px;
+}
+.fold .name {
+  font-weight: 650;
+  color: var(--fg);
+}
+.name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.meta {
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  flex: none;
+}
+.count {
+  font-size: 10px;
+  line-height: 16px;
+  min-width: 19px;
+  height: 16px;
+  text-align: center;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--fg) 5%, var(--surface));
+  border: 0;
+  border-radius: 5px;
+  font-weight: 600;
+  padding: 0 4px;
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.more {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 25px;
+  color: var(--muted);
+  flex: none;
+  opacity: 0;
+  pointer-events: none;
+}
+.ghead:hover .more,
+.row:hover .more,
+.ghead:focus-within .more,
+.row:focus-within .more,
+.more:focus-visible,
+.more[aria-expanded='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+.more:hover {
+  background: var(--selection);
+  color: var(--fg);
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 31px;
+  padding: 0 5px 0 9px;
+  margin: 3px 0 1px 33px;
+  position: relative;
+  border: 0;
+  border-radius: 6px;
+  min-width: 0;
+}
+.row::before {
+  position: absolute;
+  content: '';
+  left: -10px;
+  top: -4px;
+  height: calc(100% + 5px);
+  border-left: 1px solid color-mix(in srgb, var(--group-color) 48%, transparent);
+  pointer-events: none;
+}
+.row::after {
+  position: absolute;
+  content: '';
+  left: -10px;
+  top: 50%;
+  width: 10px;
+  height: 7px;
+  border-top: 1px solid color-mix(in srgb, var(--group-color) 48%, transparent);
+  border-radius: 5px 0 0 0;
+  pointer-events: none;
+}
+.row.last::before {
+  height: calc(50% + 4px);
+}
+.row .open {
+  min-height: 31px;
+  padding-left: 0;
+  font-weight: 400;
+  gap: 6px;
+}
+.row .open .name {
+  flex: 1;
+  color: var(--fg);
+}
+.row .open svg {
+  width: 14px;
+  height: 14px;
+  color: var(--group-color);
+}
+.row:hover {
+  background: var(--hover);
+}
+.row.selected {
+  background: var(--selection);
+  box-shadow: inset 2px 0 0 var(--marker);
+}
+.row.selected .name {
+  font-weight: 600;
+  color: var(--fg);
+}
+.row.selected .meta {
+  color: color-mix(in srgb, var(--fg) 86%, var(--surface));
+  font-weight: 400;
+}
+.row.selected .open svg {
+  color: var(--group-color);
+}
+.empty {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 8px 1px 3px 43px;
+}

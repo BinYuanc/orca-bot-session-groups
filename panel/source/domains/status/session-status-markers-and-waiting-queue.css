@@ -1,0 +1,136 @@
+/* v021: small semantics for confirmed status, waiting queue and dedicated jump list. */
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+  flex: none;
+  box-sizing: border-box;
+  vertical-align: middle;
+}
+.status-dot.needs {
+  background: transparent;
+  border: 1.5px solid var(--wait-dot);
+  color: var(--wait-dot);
+}
+.status-dot.working {
+  background: transparent;
+  border: 1.6px solid color-mix(in srgb, var(--run-dot) 30%, transparent);
+  border-top-color: var(--run-dot);
+  border-right-color: var(--run-dot);
+  color: var(--run-dot);
+  animation: status-spin 2.4s linear infinite;
+}
+.status-dot.done {
+  background: var(--done);
+  color: var(--done);
+  border: none;
+}
+.status-dot.idle {
+  background: transparent;
+  border: 1px solid var(--idle-dot);
+  color: var(--idle-dot);
+}
+.status-dot.unknown {
+  background: var(--unknown-dot);
+  color: var(--unknown-dot);
+  border: none;
+}
+@keyframes status-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-dot.working {
+    animation: none;
+  }
+}
+.waiting-zone {
+  padding: 7px 4px 9px;
+  margin: 0 0 12px;
+  border-bottom: 1px solid var(--line);
+}
+.waiting-zone h3 {
+  font-size: 12px;
+  margin: 0 0 5px;
+  color: var(--muted);
+  font-weight: 650;
+}
+.waiting-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 6px 4px;
+  text-align: left;
+  min-height: 30px;
+}
+.waiting-row:hover {
+  background: var(--hover);
+}
+.waiting-open {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.dismiss-x {
+  flex: none;
+  font-size: 15px;
+  line-height: 19px;
+  width: 22px;
+  height: 24px;
+  color: var(--muted);
+  border-radius: 4px;
+  opacity: 0.8;
+}
+.dismiss-x:hover {
+  background: var(--hover);
+  color: var(--text);
+  opacity: 1;
+}
+.dismiss-link {
+  font-size: 11px;
+  color: var(--muted);
+  margin-left: auto;
+}
+.waiting-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.waiting-row .wait-title {
+  flex: 1;
+  min-width: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.waiting-row .wait-bot {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+  max-width: 38%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.waiting-row .wait-count {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.waiting-row .wait-hidden {
+  font-size: 10px;
+  color: var(--muted);
+}
+.wait-more {
+  font-size: 11px;
+  color: var(--accent);
+  padding: 4px 5px;
+}

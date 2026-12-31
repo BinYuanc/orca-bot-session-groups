@@ -1,0 +1,100 @@
+.user-icon {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  line-height: 1;
+  font-size: 15px;
+  overflow: hidden;
+}
+.user-icon img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 3px;
+}
+.group-icon .user-icon,
+.row .open .user-icon {
+  width: 14px;
+  height: 14px;
+  font-size: 13px;
+}
+.group-icon[hidden] {
+  display: none;
+}
+.no-icon {
+  display: none;
+}
+.choice-popup {
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+.custom-user-icon {
+  border-top: 1px solid var(--line);
+  margin-top: 7px;
+  padding-top: 8px;
+}
+.user-icon-actions {
+  display: flex;
+  gap: 7px;
+}
+.user-icon-entry {
+  flex: 1;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--fg);
+  font-size: 12px;
+}
+.user-icon-entry:hover {
+  background: var(--hover);
+}
+.user-icon-edit {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.user-icon-edit[hidden],
+.custom-emoji[hidden] {
+  display: none;
+}
+.user-icon-preview {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--card-base);
+  flex: none;
+}
+.user-icon-preview .user-icon {
+  width: 26px;
+  height: 26px;
+  font-size: 24px;
+}
+.custom-emoji {
+  flex: 1;
+  min-width: 67px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 5px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.user-icon-cancel {
+  font-size: 11px;
+  color: var(--muted);
+  padding: 3px;
+}
+.current-user-icon {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 6px;
+}

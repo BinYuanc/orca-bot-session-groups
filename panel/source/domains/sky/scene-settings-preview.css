@@ -1,0 +1,22 @@
+.scene-preview.pixel-banner {
+  height: 68px;
+  min-height: 68px;
+  margin: 5px 0 8px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  justify-content: flex-end;
+  position: relative;
+  overflow: hidden;
+}
+.scene-caption {
+  font-size: 11px;
+  font-weight: 650;
+  color: var(--hero-fg);
+  align-self: flex-start;
+  background: var(--hero-control);
+  padding: 3px 7px;
+  border-radius: 5px;
+}
+.scene-preview .pixel-bg {
+  background-position: center 55%;
+}

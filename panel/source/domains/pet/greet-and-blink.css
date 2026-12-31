@@ -1,0 +1,71 @@
+/* One decorative robot action: temporary acknowledgement, never changes real mood or meteor. */
+.pixel-hero .pixel-robot,
+.pixel-hero .pixel-robot:hover,
+.pixel-hero .pixel-robot:focus-visible {
+  border: 0;
+  background: transparent;
+  color: var(--hero-fg);
+  border-radius: 6px;
+  width: 31px;
+  height: 31px;
+  padding: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  position: relative;
+}
+.pixel-hero .pixel-robot:focus-visible {
+  outline: 1.5px solid var(--hero-fg);
+  outline-offset: 2px;
+}
+.pixel-robot[data-greet='true']:after {
+  content: '✦';
+  position: absolute;
+  left: -3px;
+  bottom: -1px;
+  color: #ffe4a9;
+  font-size: 11px;
+  line-height: 1;
+  pointer-events: none;
+  text-shadow: 0 1px #33294b;
+  z-index: 3;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pixel-robot[data-greet='true'] svg {
+    animation: robot-greet 0.7s ease-in-out !important;
+    transform-origin: center bottom;
+  }
+  .pixel-robot[data-greet='true'] .bot-eye-open {
+    animation: robot-blink 0.7s steps(1, end);
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+@keyframes robot-greet {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  28% {
+    transform: translateY(-1px) rotate(-7deg);
+  }
+  60% {
+    transform: translateY(0) rotate(5deg);
+  }
+}
+@keyframes robot-blink {
+  0%,
+  49%,
+  70%,
+  100% {
+    transform: scaleY(1);
+  }
+  50%,
+  69% {
+    transform: scaleY(0.22);
+  }
+}
+:root[data-window-active='false'] .pixel-robot[data-greet='true'] svg,
+:root[data-window-active='false'] .pixel-robot[data-greet='true'] .bot-eye-open {
+  animation: none !important;
+}

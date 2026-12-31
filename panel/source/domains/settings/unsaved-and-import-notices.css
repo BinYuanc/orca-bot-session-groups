@@ -1,0 +1,36 @@
+.draft-warning {
+  padding: 10px;
+  margin: 7px 0;
+  border: 1px solid var(--line);
+  background: var(--hover);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.draft-warning div {
+  display: flex;
+  gap: 7px;
+  margin-top: 8px;
+}
+.import-details {
+  margin-top: 8px;
+}
+.import-details summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+.import-details ul {
+  padding-left: 17px;
+  margin: 6px 0;
+}
+.import-details li {
+  margin: 7px 0;
+  overflow-wrap: anywhere;
+}
+.import-details strong {
+  margin: 0;
+  font-size: 12px;
+}
+.import-details .before-after {
+  font-size: 11px;
+  color: var(--muted);
+}

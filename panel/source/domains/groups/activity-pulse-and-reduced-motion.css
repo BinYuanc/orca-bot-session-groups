@@ -1,0 +1,32 @@
+@keyframes grp-pulse-wait {
+  0% {
+    box-shadow: 0 0 0 0 var(--grp-wait-glow);
+  }
+  70% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@keyframes grp-pulse-run {
+  0% {
+    box-shadow: 0 0 0 0 var(--grp-run-glow);
+  }
+  70% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+  100% {
+    box-shadow: 0 0 0 0 transparent;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .grp-state-dot.needs,
+  .grp-state-dot.working {
+    animation: none !important;
+  }
+  .row::before,
+  .row::after {
+    transition: none;
+  }
+}

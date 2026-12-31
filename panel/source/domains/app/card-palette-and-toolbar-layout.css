@@ -1,0 +1,49 @@
+/* v024: reference visual — entire softly tinted folder, short marker, indentation; dashboard on demand */
+:root {
+  --card-base: var(--surface);
+  --card-line: var(--line);
+  --bento-wait: color-mix(in srgb, #c88b3a 7%, var(--card-base));
+  --done: #31825b;
+  --run-dot: #547db1;
+  --wait-dot: #c28331;
+  --idle-dot: #8a939a;
+  --unknown-dot: #aab0b6;
+}
+:root.light {
+  --card-base: #fff;
+}
+@media (prefers-color-scheme: light) {
+  :root:not(.dark) {
+    --card-base: #fff;
+  }
+}
+:root.dark {
+  --done: #75c49b;
+  --run-dot: #93b7e8;
+  --wait-dot: #e5af5e;
+  --idle-dot: #a2a9b1;
+  --unknown-dot: #737d88;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --done: #75c49b;
+    --run-dot: #93b7e8;
+    --wait-dot: #e5af5e;
+    --idle-dot: #a2a9b1;
+    --unknown-dot: #737d88;
+  }
+}
+.shell {
+  padding: 14px 12px 14px;
+}
+.bar {
+  gap: 3px;
+  margin-bottom: 9px;
+}
+.bar h1 {
+  font-weight: 720;
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}

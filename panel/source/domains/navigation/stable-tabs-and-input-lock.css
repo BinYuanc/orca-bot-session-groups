@@ -1,0 +1,63 @@
+.tabs {
+  height: 37px;
+  align-items: stretch;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+.tab {
+  height: 31px;
+  min-height: 31px;
+  flex: 1 0 70px;
+  min-width: 70px;
+  max-width: none;
+  gap: 4px;
+  font-weight: 650;
+  box-sizing: border-box;
+  transition:
+    background-color 180ms ease,
+    color 180ms ease;
+}
+.tab-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tab-badge {
+  flex: none;
+  width: 24px;
+  min-width: 24px;
+  max-width: 24px;
+  padding: 0;
+  text-align: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: clip;
+}
+.tab-badge[data-visible='false'] {
+  visibility: hidden;
+}
+.tab[aria-selected='true'] {
+  font-weight: 650;
+  box-shadow: 0 1px 2px color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.tab[aria-busy='true'] {
+  opacity: 1;
+}
+/* Transient interaction locks block input, not rendering. All navigation paths use lock(). */
+:root[data-interaction-locked='true'] .tab:disabled,
+:root[data-interaction-locked='true'] .bar button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+:root[data-interaction-locked='true'] .tabs,
+.tab:disabled {
+  filter: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab {
+    transition: none;
+  }
+}

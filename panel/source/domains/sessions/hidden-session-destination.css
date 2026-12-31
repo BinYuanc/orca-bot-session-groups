@@ -1,0 +1,17 @@
+.hidden-bot {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 1px 0 7px;
+}
+.hidden-row .destination {
+  font-size: 10px;
+  color: var(--muted);
+  display: block;
+}
+.hidden-row .hidden-name {
+  flex: 1;
+  min-width: 0;
+}
+.hidden-row .hidden-name .name {
+  display: block;
+}

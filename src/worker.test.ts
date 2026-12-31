@@ -32,23 +32,113 @@ test('v035 theme strict persistence, legacy root/backup and stale settings merge
 test('v036 nine builtin icons share group and chat validation and roundtrip',async()=>{const {f,a}=await fresh();let s=await a.change({bot:'A',rev:0,op:'create',name:'Builtin'});const g=s.groups[0].id;for(const icon of ['folder','chat','briefcase','chart','book','star','cube','code','layers']){s=await a.change({bot:'A',rev:s.rev,op:'style',group:g,color:'#123ABC',icon});s=await a.change({bot:'A',rev:s.rev,op:'chatIcon',chat:'x2',icon});assert.equal(s.groups[0].icon,icon);assert.equal(s.groups[0].color,'#123ABC');assert.equal(s.icons[0].icon,icon);const z=await a.exportConfig();const p=await a.previewImport({text:JSON.stringify(z,null,2)});await a.applyImport({token:p.token});s=(await a.view({bot:'A'})).state;assert.equal(s.groups[0].icon,icon);assert.equal(s.icons[0].icon,icon)}const before=structuredClone(f.raw);for(const icon of ['CUBE','cube-extra','code<script>','layer','unknown']){await assert.rejects(a.change({bot:'A',rev:s.rev,op:'style',group:g,color:'0',icon}));await assert.rejects(a.change({bot:'A',rev:s.rev,op:'chatIcon',chat:'x2',icon}));assert.deepEqual(f.raw,before)}s=await a.change({bot:'A',rev:s.rev,op:'style',group:g,color:'#123ABC',icon:''});assert.equal(s.groups[0].icon,'');s=await a.change({bot:'A',rev:s.rev,op:'style',group:g,color:'#123ABC',icon:'emoji:📦'});assert.equal(s.groups[0].icon,'emoji:📦')})
 test('v036 independent scene setting validates five choices and preserves old/import/concurrent fields',async()=>{const {f,a}=await fresh(),initial=await a.settings();assert.equal(initial.scene,'auto');const legacy=structuredClone(initial);delete (legacy as any).scene;await f.storage.set('local.groups.v2',{rev:0,prefs:legacy,states:[],slots:[]});assert.equal((await a.settings()).scene,'auto');let p=await a.settings();for(const scene of ['sunrise','day','dusk','night','auto']){p=await a.saveSettings({basePreferences:p,preferences:{...p,scene}});assert.equal(p.scene,scene);assert.equal(p.theme,'system')}const old=p;p=await a.saveSettings({basePreferences:p,preferences:{...p,scene:'night'}});const b=makeApi(f.storage,f.run);await b.bots();assert.equal((await b.settings()).scene,'night');let before=structuredClone(f.raw);for(const scene of ['system','DAY','',null,true,{}]){await assert.rejects(b.saveSettings({basePreferences:p,preferences:{...p,scene}}));assert.deepEqual(f.raw,before)}const merged=await b.saveSettings({basePreferences:old,preferences:{...old,theme:'dark'}});assert.equal(merged.scene,'night');assert.equal(merged.theme,'dark');await assert.rejects(b.saveSettings({basePreferences:old,preferences:{...old,scene:'dusk'}}));const older={...merged};delete (older as any).scene;await b.saveSettings({basePreferences:older,preferences:{...older,showTime:false}});assert.equal((await b.settings()).scene,'night');const backup=await b.exportConfig();const prior=structuredClone(backup);delete (prior.preferences as any).scene;const oldp=await b.previewImport({text:JSON.stringify(prior)});await b.applyImport({token:oldp.token});assert.equal((await b.settings()).scene,'night');const bad=structuredClone(backup);bad.preferences.scene='invalid';before=structuredClone(f.raw);await assert.rejects(b.previewImport({text:JSON.stringify(bad)}));assert.deepEqual(f.raw,before);const next=structuredClone(backup);next.preferences.scene='sunrise';const change=await b.previewImport({text:JSON.stringify(next)});assert.ok(change.details.some(d=>d.label==='scene'&&d.before==='night'&&d.after==='sunrise'));await b.applyImport({token:change.token});const again=makeApi(f.storage,f.run);await again.bots();assert.equal((await again.settings()).scene,'sunrise');assert.equal((await again.settings()).theme,'dark')})
 test('v036 avatar four states PNG roundtrip, legacy and optimistic equality, combined quota',async()=>{const {deflateSync}=await import('node:zlib');const crc=(b:Buffer)=>{let c=0xffffffff;for(const x of b){c^=x;for(let j=0;j<8;j++)c=c&1?0xedb88320^(c>>>1):c>>>1}return (c^0xffffffff)>>>0};const chunk=(type:string,x:Buffer)=>{const k=Buffer.alloc(12+x.length);k.writeUInt32BE(x.length);k.write(type,4,'ascii');x.copy(k,8);k.writeUInt32BE(crc(k.subarray(4,8+x.length)),8+x.length);return k};const png=(w=64,h=64,anim=false)=>{const header=Buffer.alloc(13);header.writeUInt32BE(w);header.writeUInt32BE(h,4);header[8]=8;header[9]=6;const raw=Buffer.alloc(h*(4*w+1));for(let y=0;y<h;y++)for(let i=1;i<4*w+1;i++)raw[y*(4*w+1)+i]=(i*17+y*31)%256;return 'data:image/png;base64,'+Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),chunk('IHDR',header),...(anim?[chunk('acTL',Buffer.alloc(8))]:[]),chunk('IDAT',deflateSync(raw,{level:0})),chunk('IEND',Buffer.alloc(0))]).toString('base64')};const f=fixture(),a=makeApi(f.storage,f.run);await a.bots();await a.view({bot:'A'});const img=png(),initial=await a.settings(),empty={default:'',busy:'',waiting:'',sleep:''};assert.deepEqual(initial.avatar,empty);const legacy=structuredClone(initial);delete (legacy as any).avatar;await f.storage.set('local.groups.v2',{rev:0,prefs:legacy,states:[],slots:[]});assert.deepEqual((await a.settings()).avatar,empty);const p=await a.settings(),avatar={...empty,default:img,busy:img};let chosen=await a.saveSettings({basePreferences:p,preferences:{...p,avatar}});assert.deepEqual(chosen.avatar,avatar);const b=makeApi(f.storage,f.run);await b.bots();assert.deepEqual((await b.settings()).avatar,avatar);let before=structuredClone(f.raw);for(const av of [null,[],{}, {default:'',busy:'',waiting:''},{...empty,extra:''},{...empty,default:'emoji:📦'},{...empty,default:'https://x/a.png'},{...empty,default:'data:image/png;base64,iVBORw0KGgo='},{...empty,sleep:png(63,64)},{...empty,busy:png(64,64,true)}]){await assert.rejects(b.saveSettings({basePreferences:chosen,preferences:{...chosen,avatar:av}}));assert.deepEqual(f.raw,before)}chosen=await b.saveSettings({basePreferences:p,preferences:{...p,theme:'dark'}});assert.deepEqual(chosen.avatar,avatar);assert.equal(chosen.theme,'dark');await assert.rejects(b.saveSettings({basePreferences:p,preferences:{...p,avatar:{...empty,sleep:img}}}));const older={...chosen};delete (older as any).avatar;chosen=await b.saveSettings({basePreferences:older,preferences:{...older,scene:'night'}});assert.deepEqual(chosen.avatar,avatar);const backup=await b.exportConfig();assert.deepEqual(backup.preferences.avatar,avatar);const old=structuredClone(backup);delete (old.preferences as any).avatar;const oldPreview=await b.previewImport({text:JSON.stringify(old)});await b.applyImport({token:oldPreview.token});assert.deepEqual((await b.settings()).avatar,avatar);const next=structuredClone(backup);next.preferences.avatar={...avatar,sleep:img};const preview=await b.previewImport({text:JSON.stringify(next,null,2)});assert.ok(preview.details.some(d=>d.label==='avatar.sleep'&&d.before==='默认形象'&&d.after==='新自定义图片'));assert.ok(!JSON.stringify(preview).includes('data:image/'));await b.applyImport({token:preview.token});chosen=await b.settings();assert.equal(chosen.avatar.sleep,img);assert.equal(chosen.theme,'dark');assert.equal(chosen.scene,'night');let s=(await b.view({bot:'A'})).state;for(let i=0;i<8;i++){s=await b.change({bot:'A',rev:s.rev,op:'create',name:'Icon '+i});s=await b.change({bot:'A',rev:s.rev,op:'style',group:s.groups.at(-1).id,color:'0',icon:img})}before=structuredClone(f.raw);await assert.rejects(b.saveSettings({basePreferences:chosen,preferences:{...chosen,avatar:{...chosen.avatar,waiting:img}}}),/256 KiB/);assert.deepEqual(f.raw,before);const tooBig=structuredClone(await b.exportConfig());tooBig.preferences.avatar.waiting=img;await assert.rejects(b.previewImport({text:JSON.stringify(tooBig,null,2)}),/256 KiB/);assert.deepEqual(f.raw,before);const reset=await b.saveSettings({basePreferences:chosen,preferences:{...chosen,avatar:empty}});assert.deepEqual(reset.avatar,empty)})
-test('cold worker wake recovers bots and members cache for open/change/anchor while rejecting foreign chats',async()=>{
- const f=fixture();
- const first=makeApi(f.storage,f.run);
- await first.bots();
- let s=(await first.view({bot:'A'})).state;
- s=await first.change({bot:'A',rev:s.rev,op:'create',name:'Work'});
- // Simulate idle worker restart: fresh makeApi with empty bots & members
- const cold=makeApi(f.storage,f.run);
- await cold.open({bot:'A',chat:'x2'});
- await cold.saveAnchor({bot:'A',chat:'x2',offset:40});
- const moved=await cold.change({bot:'A',rev:s.rev,op:'move',group:s.groups[0].id,chat:'x2'});
- assert.equal(moved.links.find((l:any)=>l.chat==='x2')?.group,s.groups[0].id);
- // Status-only warm (bots set, members still empty)
- const halfWarm=makeApi(f.storage,f.run);
- await halfWarm.bots();
- await halfWarm.open({bot:'A',chat:'x2'});
- // Foreign or invalid chat still rejected after refresh
- await assert.rejects(halfWarm.open({bot:'A',chat:'y1'}),/不属于所选 Bot/);
- await assert.rejects(halfWarm.open({bot:'A',chat:123}),/不属于所选 Bot/);
+
+test('pet selection is one validated preference: legacy, restart, export and import', async () => {
+  const { f, a } = await fresh()
+  const defaults = await a.settings()
+  assert.equal(defaults.selectedPetId, 'classic')
+  const legacy = { ...defaults } as any
+  delete legacy.selectedPetId
+  await f.storage.set('local.groups.v2', { rev: 0, prefs: legacy, states: [], slots: [] })
+  assert.equal((await a.settings()).selectedPetId, 'classic')
+  const saved = await a.saveSettings({ basePreferences: legacy, preferences: { ...legacy, selectedPetId: 'white-goose' } })
+  assert.equal(saved.selectedPetId, 'white-goose')
+  assert.deepEqual(saved.avatar, defaults.avatar)
+  const b = makeApi(f.storage, f.run)
+  await b.bots()
+  assert.equal((await b.settings()).selectedPetId, 'white-goose')
+  assert.equal((await b.view({ bot: 'B' })).prefs.selectedPetId, 'white-goose')
+  const backup = await b.exportConfig()
+  assert.equal(backup.preferences.selectedPetId, 'white-goose')
+  const oldBackup = structuredClone(backup)
+  delete (oldBackup.preferences as any).selectedPetId
+  const oldPreview = await b.previewImport({ text: JSON.stringify(oldBackup) })
+  assert.ok(!oldPreview.details.some((d) => d.label === 'selectedPetId'))
+  await b.applyImport({ token: oldPreview.token })
+  assert.equal((await b.settings()).selectedPetId, 'white-goose')
+  const classicBackup = structuredClone(backup)
+  classicBackup.preferences.selectedPetId = 'classic'
+  const preview = await b.previewImport({ text: JSON.stringify(classicBackup) })
+  assert.ok(preview.details.some((d) => d.label === 'selectedPetId' && d.before === 'white-goose' && d.after === 'classic'))
+  await b.applyImport({ token: preview.token })
+  assert.equal((await b.settings()).selectedPetId, 'classic')
+})
+
+test('unregistered pet IDs, arbitrary paths, URLs and invalid field types fail without writes', async () => {
+  const { f, a } = await fresh()
+  const initial = await a.settings()
+  const backup = await a.exportConfig()
+  const unchanged = structuredClone(f.raw)
+  for (const id of ['missing', '../goose', 'C:/goose', 'https://example.test/goose', 'CLASSIC', 'white-goose ', '', null, true, {}]) {
+    const invalid = { ...initial, selectedPetId: id }
+    await assert.rejects(a.saveSettings({ basePreferences: initial, preferences: invalid }))
+    await assert.rejects(a.saveSettings({ basePreferences: invalid, preferences: initial }))
+    await assert.rejects(a.previewImport({ text: JSON.stringify({ ...backup, preferences: invalid }) }))
+    assert.deepEqual(f.raw, unchanged)
+  }
+  await assert.rejects(a.saveSettings({ basePreferences: initial, preferences: { ...initial, selectedPetId: undefined } }))
+  assert.deepEqual(f.raw, unchanged)
+})
+
+test('pet selection merges with concurrent unrelated settings, old clients and existing MCP appearance', async () => {
+  const { f, a } = await fresh()
+  const initial = await a.settings()
+  const [pet, combined] = await Promise.all([
+    a.saveSettings({ basePreferences: initial, preferences: { ...initial, selectedPetId: 'white-goose' } }),
+    a.saveSettings({ basePreferences: initial, preferences: { ...initial, theme: 'dark' } })
+  ])
+  assert.equal(pet.selectedPetId, 'white-goose')
+  assert.equal(combined.selectedPetId, 'white-goose')
+  assert.equal(combined.theme, 'dark')
+  const old = { ...combined } as any
+  delete old.selectedPetId
+  const merged = await a.saveSettings({ basePreferences: old, preferences: { ...old, showCount: false } })
+  assert.equal(merged.selectedPetId, 'white-goose')
+  assert.equal(merged.showCount, false)
+  assert.deepEqual(merged.avatar, initial.avatar)
+  const snap = await a.bridgeSnapshot({ bot: 'A' })
+  const request = { bot: 'A', revision: snap.revision, operations: [{ op: 'appearance', patch: { title: 'Agent' } }] }
+  const result = await a.bridgeApply(request)
+  assert.equal((await a.settings()).selectedPetId, 'white-goose')
+  await a.bridgeUndo({ receipt: result.receipt, expectedRevision: result.revision })
+  assert.equal((await a.settings()).selectedPetId, 'white-goose')
+  const before = structuredClone(f.raw)
+  const next = await a.bridgeSnapshot({ bot: 'A' })
+  await assert.rejects(a.bridgePlan({ bot: 'A', revision: next.revision, operations: [{ op: 'appearance', patch: { selectedPetId: 'classic' } }] }))
+  assert.deepEqual(f.raw, before)
+})
+
+test('cold worker wake recovers bots and members cache for open/change/anchor while rejecting foreign chats', async () => {
+  const f = fixture(), first = makeApi(f.storage, f.run)
+  await first.bots()
+  let s = (await first.view({ bot: 'A' })).state
+  s = await first.change({ bot: 'A', rev: s.rev, op: 'create', name: 'Work' })
+  const cold = makeApi(f.storage, f.run)
+  await cold.open({ bot: 'A', chat: 'x2' })
+  await cold.saveAnchor({ bot: 'A', chat: 'x2', offset: 40 })
+  const moved = await cold.change({ bot: 'A', rev: s.rev, op: 'move', group: s.groups[0].id, chat: 'x2' })
+  assert.equal(moved.links.find((l) => l.chat === 'x2')?.group, s.groups[0].id)
+  const halfWarm = makeApi(f.storage, f.run)
+  await halfWarm.bots()
+  await halfWarm.open({ bot: 'A', chat: 'x2' })
+  await assert.rejects(halfWarm.open({ bot: 'A', chat: 'y1' }), /不属于所选 Bot/)
+  await assert.rejects(halfWarm.open({ bot: 'A', chat: 123 }), /不属于所选 Bot/)
+})
+
+test('cold independent account operations reload exact membership and never touch a foreign chat', async () => {
+  const { f, a } = await fresh()
+  const s = await a.change({ bot: 'A', rev: 0, op: 'create', name: 'Work' })
+  const independentAnchor = makeApi(f.storage, f.run)
+  await independentAnchor.saveAnchor({ bot: 'A', chat: 'x3', offset: 15 })
+  const independentRead = makeApi(f.storage, f.run)
+  assert.deepEqual(await independentRead.readAnchor({ bot: 'A' }), { chat: 'x3', offset: 15 })
+  const coldChange = makeApi(f.storage, f.run)
+  const next = await coldChange.change({ bot: 'A', rev: s.rev, op: 'move', group: s.groups[0].id, chat: 'x3' })
+  assert.equal(next.links.find((l) => l.chat === 'x3')?.group, s.groups[0].id)
+  f.rows.alpha.push({ id: 'new', title: 'New chat' })
+  await coldChange.open({ bot: 'A', chat: 'new' })
+  const before = structuredClone(f.raw)
+  await assert.rejects(coldChange.change({ bot: 'A', rev: next.rev, op: 'hide', chat: 'y1' }))
+  await assert.rejects(coldChange.saveAnchor({ bot: 'A', chat: 'y1', offset: 0 }))
+  assert.deepEqual(f.raw, before)
 })

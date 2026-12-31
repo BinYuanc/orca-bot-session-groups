@@ -1,0 +1,11 @@
+/* Clean breathing room on secondary pages (About / Settings) */
+:root[data-secondary='true'] .shell {
+  padding: 14px 12px 16px;
+}
+.about-page .settings-head {
+  margin: 2px 0 12px;
+  padding: 0 2px;
+}
+.style-toggle {
+  font-size: 12px;
+}

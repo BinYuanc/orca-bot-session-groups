@@ -1,0 +1,45 @@
+/* v019: temporary organizer, sticky pinned home, secondary pages and undo. */
+.shell {
+  height: 100vh;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.bar,
+.tabs,
+.top-menu,
+#editor,
+#status {
+  flex: none;
+}
+#list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.pinned {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  background: var(--surface);
+  padding-top: 4px;
+}
+:root.light .pinned {
+  background: #fff;
+}
+@media (prefers-color-scheme: light) {
+  :root:not(.dark) .pinned {
+    background: #fff;
+  }
+}
+:root[data-secondary='true'] .bar,
+:root[data-secondary='true'] .tabs,
+:root[data-secondary='true'] .top-menu {
+  display: none;
+}
+:root[data-secondary='true'] .shell {
+  padding-top: 12px;
+}

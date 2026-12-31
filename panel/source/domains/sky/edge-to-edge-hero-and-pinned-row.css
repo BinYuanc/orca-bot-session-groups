@@ -1,0 +1,264 @@
+/* v036 visual unity pass: artwork meets panel edges and softens into the list. */
+.shell {
+  --panel-pad: 10px;
+  padding: 0 var(--panel-pad) 12px;
+}
+.pixel-banner:not(.scene-preview) {
+  height: 108px;
+  min-height: 108px;
+  margin: 0 calc(-1 * var(--panel-pad)) 5px;
+  padding: 8px var(--panel-pad) 3px;
+  border-radius: 0;
+  gap: 0;
+  justify-content: space-between;
+}
+.pixel-banner:not(.scene-preview):before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 30%,
+    color-mix(in srgb, var(--bg) 12%, transparent) 48%,
+    color-mix(in srgb, var(--bg) 63%, transparent) 78%,
+    var(--bg) 100%
+  );
+}
+.pixel-banner:not(.scene-preview):after {
+  z-index: -2;
+  background: var(--hero-shade);
+}
+.pixel-banner:not(.scene-preview) .pixel-bg {
+  z-index: -3;
+  background-position: center 56%;
+  background-size: cover;
+}
+.pixel-banner .pixel-hero {
+  height: 33px;
+  gap: 4px;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-width: 0;
+}
+.pixel-banner .pixel-hero h1 {
+  flex: 1;
+  min-width: 0;
+  margin: 0 1px 0 2px;
+}
+.pixel-banner .pixel-hero .pixel-robot {
+  width: 29px;
+  height: 29px;
+  flex: none;
+}
+.pixel-banner .pixel-hero .pixel-robot svg,
+.pixel-banner .robot-avatar,
+.pixel-banner .robot-avatar .user-icon {
+  width: 28px;
+  height: 28px;
+}
+.pixel-banner .pixel-hero > .icon-button {
+  width: 27px;
+  height: 27px;
+}
+.pixel-banner .pixel-hero > #bento-toggle {
+  height: 27px;
+  min-height: 27px;
+  padding: 3px 6px;
+  gap: 4px;
+}
+.pixel-banner .pixel-hero > #bento-toggle svg {
+  width: 15px;
+  height: 15px;
+}
+.pixel-banner .pixel-hero > #theme-toggle {
+  order: 8;
+}
+.pixel-banner .pixel-hero > #options {
+  order: 9;
+}
+.pixel-banner .pixel-hero button:not(.pixel-robot) {
+  border-color: color-mix(in srgb, var(--hero-fg) 12%, transparent);
+  border-radius: 7px;
+}
+.pixel-banner .tabs {
+  height: 35px;
+  min-height: 35px;
+  margin: 0;
+  padding: 0 2px;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  overflow-y: hidden;
+}
+.pixel-banner .tab {
+  height: 35px;
+  min-height: 35px;
+  background: none;
+  border: none;
+  border-radius: 0;
+  color: var(--fg);
+  font-weight: 620;
+  text-shadow:
+    0 0 6px var(--bg),
+    0 1px 2px var(--bg);
+}
+.pixel-banner .tab[aria-selected='true'] {
+  color: var(--accent);
+  font-weight: 760;
+  background: none;
+}
+.pixel-banner .tab:hover,
+.pixel-banner .tab:focus-visible {
+  background: color-mix(in srgb, var(--bg) 15%, transparent);
+  color: var(--fg);
+}
+.pixel-banner .tab .badge {
+  background: color-mix(in srgb, var(--bg) 75%, var(--marker));
+  color: var(--fg);
+  text-shadow: none;
+}
+.pixel-banner .tab[aria-selected='true'] .badge {
+  background: var(--selection);
+  color: var(--accent);
+}
+.pixel-banner .tab::after {
+  height: 2.5px;
+  width: auto;
+  left: 8px;
+  right: 8px;
+  bottom: 0;
+  background: var(--marker);
+  border-radius: 2px;
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 320ms cubic-bezier(0.22, 0.61, 0.36, 1);
+}
+.pixel-banner .tab:hover::after,
+.pixel-banner .tab:focus-visible::after,
+.pixel-banner .tab[aria-selected='true']::after {
+  transform: scaleX(1);
+}
+:root[data-bento='true'] .pixel-banner:not(.scene-preview) {
+  height: 76px;
+  min-height: 76px;
+}
+.pixel-banner .pixel-meteor {
+  top: 37px;
+}
+.pixel-banner .pixel-hero #bento-toggle {
+  z-index: 1;
+}
+.pixel-banner .pixel-hero #panel-title {
+  z-index: 1;
+}
+.pixel-banner .pixel-hero .pixel-robot {
+  z-index: 1;
+}
+@media (max-width: 389px) {
+  .pixel-banner .pixel-hero > #bento-toggle {
+    width: 27px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+  }
+  .pixel-banner .pixel-hero > #bento-toggle span {
+    display: none;
+  }
+}
+@media (max-width: 320px) {
+  .shell {
+    --panel-pad: 8px;
+  }
+  .pixel-banner:not(.scene-preview) {
+    height: 106px;
+    min-height: 106px;
+  }
+  .pixel-banner .pixel-hero {
+    gap: 3px;
+  }
+  .pixel-banner .pixel-hero > .icon-button,
+  .pixel-banner .pixel-hero > #bento-toggle {
+    width: 26px;
+  }
+  .pixel-banner .pixel-hero .pixel-robot {
+    width: 28px;
+    height: 28px;
+  }
+  .pixel-banner .pixel-hero h1 {
+    font-size: 16px;
+  }
+}
+.pixel-banner .tab {
+  transition: background-color 150ms ease;
+}
+.pixel-banner .tab-name {
+  color: inherit;
+}
+:root.dark .pixel-banner .tab {
+  color: #e8e4f3;
+  text-shadow: 0 1px 2px #101222;
+}
+:root.dark .pixel-banner .tab[aria-selected='true'] {
+  color: #d2bcff;
+}
+.choice-option[data-swatch='cube'] .choice-glyph {
+  color: var(--folder-2);
+}
+.choice-option[data-swatch='code'] .choice-glyph {
+  color: var(--folder-0);
+}
+.choice-option[data-swatch='layers'] .choice-glyph {
+  color: var(--folder-4);
+}
+.pixel-robot[data-custom='true'] .robot-indicator {
+  width: 14px;
+  height: 14px;
+}
+/* v037 continuous scene from hero through actual main chat; preserve sticky surface on scroll */
+.shell {
+  position: relative;
+  isolation: isolate;
+}
+#pixel-header.pixel-banner {
+  background: transparent;
+  isolation: auto;
+  overflow: visible;
+}
+.shell:has(#list > .pinned) #pixel-header .pixel-bg,
+.shell:has(#list > .pinned) #pixel-header::before,
+.shell:has(#list > .pinned) #pixel-header::after {
+  bottom: -48px;
+}
+.shell:has(#list > .pinned) #pixel-header::before {
+  background: linear-gradient(
+    to bottom,
+    transparent 27%,
+    color-mix(in srgb, var(--bg) 18%, transparent) 50%,
+    color-mix(in srgb, var(--bg) 69%, transparent) 77%,
+    var(--bg) 100%
+  );
+}
+#list:not([data-pinned-stuck='true']) > .pinned {
+  background: transparent !important;
+}
+#list[data-pinned-stuck='true'] > .pinned {
+  background: var(--bg) !important;
+}
+#pixel-header .pixel-hero > button:not(.pixel-robot) {
+  opacity: 1;
+  transition: opacity 140ms ease;
+}
+@media (hover: hover) and (pointer: fine) {
+  #pixel-header:not(:hover):not(:focus-within):not(:has(#options[aria-expanded='true']))
+    .pixel-hero
+    > button:not(.pixel-robot) {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #pixel-header .pixel-hero > button:not(.pixel-robot) {
+    transition: none;
+  }
+}

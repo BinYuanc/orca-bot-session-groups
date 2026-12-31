@@ -1,0 +1,33 @@
+.tabs {
+  background: color-mix(in srgb, var(--fg) 6%, var(--card-base));
+  margin-bottom: 12px;
+  border-radius: 10px;
+}
+.tab[aria-selected='true'] {
+  background: var(--card-base);
+}
+.badge {
+  background: color-mix(in srgb, var(--accent) 13%, var(--card-base));
+  color: var(--accent);
+  border-radius: 99px;
+}
+.home-row {
+  border: 0;
+  background: transparent;
+  min-height: 38px;
+  border-radius: 10px;
+}
+.home-icon {
+  background: transparent;
+  border: 0;
+  color: var(--muted);
+  width: 18px;
+  height: 18px;
+}
+.home-open {
+  padding: 5px 8px;
+  gap: 8px;
+}
+.home-open[aria-pressed='true'] {
+  background: var(--selection);
+}

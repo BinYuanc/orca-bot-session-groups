@@ -1,0 +1,125 @@
+/* v036: inline tabs share actual panorama and line-state language, no duplicate DOM. */
+.pixel-banner {
+  height: 116px;
+  min-height: 116px;
+  padding: 7px 8px 4px;
+  gap: 3px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+.pixel-banner .pixel-hero {
+  height: 31px;
+}
+.pixel-banner .pixel-actions {
+  height: 27px;
+}
+.pixel-banner .tabs {
+  height: 34px;
+  min-height: 34px;
+  flex: none;
+  padding: 0 2px;
+  margin: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--hero-tabs);
+  gap: 4px;
+  color: var(--hero-fg);
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+.pixel-banner .tabs::-webkit-scrollbar {
+  display: none;
+}
+.pixel-banner .tab {
+  height: 34px;
+  min-height: 34px;
+  flex: 1 0 70px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none !important;
+  color: var(--hero-tab-fg);
+  font-size: 13px;
+  font-weight: 610;
+  gap: 4px;
+}
+.pixel-banner .tab:hover,
+.pixel-banner .tab:focus-visible {
+  background: var(--hero-tab-hover);
+  color: var(--hero-tab-fg);
+}
+.pixel-banner .tab[aria-selected='true'] {
+  color: var(--hero-tab-active);
+  background: transparent;
+  font-weight: 750;
+}
+.pixel-banner .tab::after {
+  background: var(--hero-underline);
+  height: 3px;
+  bottom: 0;
+  left: 4px;
+  right: 4px;
+}
+.pixel-banner .tab-badge {
+  background: var(--hero-count);
+  color: var(--hero-tab-fg);
+  border-radius: 5px;
+  min-width: 21px;
+  width: 21px;
+  max-width: 21px;
+}
+.pixel-banner .tab[aria-selected='true'] .tab-badge {
+  background: var(--hero-count-active);
+  color: var(--hero-tab-active);
+}
+.pixel-banner[data-scene='sunrise'],
+.pixel-banner[data-scene='day'] {
+  --hero-tabs: linear-gradient(0deg, #f9f6ffdc, #f9f6ffa8);
+  --hero-tab-fg: #34294b;
+  --hero-tab-active: #382066;
+  --hero-tab-hover: #ffffff45;
+  --hero-underline: #6845bd;
+  --hero-count: #dbe0f2;
+  --hero-count-active: #e2d3fa;
+}
+.pixel-banner[data-scene='dusk'],
+.pixel-banner[data-scene='night'] {
+  --hero-tabs: linear-gradient(0deg, #1a1835d9, #211b3abb);
+  --hero-tab-fg: #eee6fb;
+  --hero-tab-active: #fff3ff;
+  --hero-tab-hover: #d4bdff24;
+  --hero-underline: #c4a0ff;
+  --hero-count: #39314e;
+  --hero-count-active: #5a447c;
+}
+.pixel-banner .bento-toggle {
+  display: flex;
+  gap: 4px;
+}
+.pixel-banner .bento-toggle svg {
+  width: 14px;
+  height: 14px;
+}
+.pixel-banner .icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+.pixel-banner .icon-button {
+  width: 27px;
+  height: 27px;
+}
+.pixel-banner .pixel-bg {
+  background-position: center;
+  background-size: cover;
+}
+.pixel-banner:after {
+  background: var(--hero-shade);
+}
+:root[data-bento='true'] .pixel-banner {
+  height: 84px;
+  min-height: 84px;
+}
+:root[data-bento='true'] .pixel-banner #bots,
+:root[data-secondary='true'] .pixel-banner #bots {
+  display: none;
+}

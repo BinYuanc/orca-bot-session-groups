@@ -1,0 +1,49 @@
+@media (max-width: 300px) {
+  .shell {
+    padding: 11px 8px 14px;
+  }
+  .tab {
+    padding: 0 7px;
+  }
+  .ghead {
+    gap: 2px;
+    padding-left: 5px;
+  }
+  .fold {
+    gap: 5px;
+  }
+  .row {
+    margin-left: 27px;
+  }
+  .meta {
+    font-size: 10px;
+  }
+  .settings-page .setting-row {
+    gap: 3px;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .more {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+/* v018: user-selected pure white outer canvas only; retain component tokens and all dark styling. */
+:root.light {
+  --folder-surface: #fff;
+}
+:root.light,
+:root.light body,
+:root.light .shell {
+  background: #ffffff;
+}
+@media (prefers-color-scheme: light) {
+  :root:not(.dark) {
+    --folder-surface: #fff;
+  }
+  :root:not(.dark),
+  :root:not(.dark) body,
+  :root:not(.dark) .shell {
+    background: #ffffff;
+  }
+}

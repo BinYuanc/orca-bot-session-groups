@@ -1,0 +1,37 @@
+.tab,
+.bento-toggle {
+  position: relative;
+}
+.tab::after,
+.bento-toggle::after {
+  content: '';
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: 2px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform-origin: left;
+  transform: scaleX(0);
+  transition: transform 320ms ease;
+  pointer-events: none;
+}
+.tab:hover::after,
+.tab:focus-visible::after,
+.tab[aria-selected='true']::after,
+.bento-toggle:hover::after,
+.bento-toggle:focus-visible::after,
+.bento-toggle[aria-pressed='true']::after {
+  transform: scaleX(1);
+}
+.tab[aria-selected='true'],
+.bento-toggle[aria-pressed='true'] {
+  font-weight: 700;
+}
+@media (prefers-reduced-motion: reduce) {
+  .tab::after,
+  .bento-toggle::after {
+    transition: none;
+  }
+}

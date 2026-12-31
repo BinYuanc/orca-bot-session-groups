@@ -1,0 +1,64 @@
+.bridge-connection {
+  font-weight: 650;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 10px 0 2px;
+}
+.bridge-connection[data-connected='true'] {
+  color: var(--done-state, var(--done));
+}
+.bridge-notice {
+  padding: 8px 10px;
+  color: var(--fg);
+  background: var(--hover);
+  border-radius: 7px;
+  font-size: 12px;
+}
+.bridge-proposal {
+  margin: 8px 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  min-width: 0;
+}
+.bridge-proposal-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.bridge-proposal-name {
+  font-size: 12px;
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bridge-proposal-state {
+  font-size: 11px;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.bridge-preview {
+  margin: 8px 0;
+}
+.bridge-preview-item {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 5px 7px;
+  border-top: 1px solid var(--line);
+  padding: 9px 0;
+  line-height: 1.55;
+}
+.bridge-preview-item strong {
+  grid-column: 1/-1;
+}
+.bridge-before,
+.bridge-after {
+  color: var(--muted);
+  font-size: 11px;
+}
+.bridge-value {
+  font-size: 12px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}

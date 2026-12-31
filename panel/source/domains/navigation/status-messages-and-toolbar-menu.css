@@ -1,0 +1,45 @@
+.status {
+  font-size: 12px;
+  margin: 4px 3px 8px;
+  color: var(--muted);
+}
+.status:empty {
+  display: none;
+}
+.err {
+  color: #b9534e;
+}
+.status.ok {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  margin: 0;
+}
+.drop .ghead {
+  outline: 1.5px dashed var(--group-color);
+  outline-offset: 1px;
+  background: color-mix(in srgb, var(--group-color) 10%, var(--folder-surface));
+}
+.top-menu {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 0 1px 9px;
+  padding: 5px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.top-menu:empty {
+  display: none;
+}
+.top-menu .menu-item {
+  padding: 5px 7px;
+  color: var(--fg);
+}
+.top-menu .menu-item:hover {
+  background: var(--hover);
+}

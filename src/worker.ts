@@ -1,170 +1,51 @@
-import { execFile } from 'node:child_process'
-import { join } from 'node:path'
-import { randomUUID, createHash } from 'node:crypto'
-import { inflateSync } from 'node:zlib'
-import { collectStatus } from './status.ts'
-import { makeBridge } from './bridge-server.ts'
 import type { OrcaWorkerApi } from 'orca/worker'
-type Obj=Record<string,any>
-const bad=(s:string):never=>{throw new Error(s)}
-const arg=(v:any):v is string=>typeof v==='string'&&v.length>0&&v.length<=512&&!v.startsWith('-')&&!/[\x00-\x1f]/.test(v)
-const nameOf=(v:any)=>{if(typeof v!=='string'||!v.trim()||v.trim().length>60||/[\x00-\x1f]/.test(v))bad('组名须为 1 至 60 个字符');return v.trim()}
-const sk=(id:string)=>'local.groups.v1.'+encodeURIComponent(id)
-const ROOT='local.groups.v2'
-const COLORS=['auto','none','gray','0','1','2','3','4','5'];const colorValid=(v:any):v is string=>typeof v==='string'&&(COLORS.includes(v)||/^#[0-9a-fA-F]{6}$/.test(v));const colorOf=(v:string)=>v.startsWith('#')?v.toUpperCase():v;const ICONS=['folder','chat','briefcase','chart','book','star','cube','code','layers']
-const iconPrefix='data:image/png;base64,';const ICON_MAX_BYTES=24*1024,ICON_QUOTA=256*1024;
-const crcTable=Array.from({length:256},(_,i)=>{let c=i;for(let j=0;j<8;j++)c=(c&1)?(0xedb88320^(c>>>1)):(c>>>1);return c>>>0});
-function pngCrc(buf:Buffer){let c=0xffffffff;for(const v of buf)c=crcTable[(c^v)&255]^(c>>>8);return (c^0xffffffff)>>>0}
-function pngIcon(v:string){try{const s=v.slice(iconPrefix.length);if(!s||s.length>Math.ceil(ICON_MAX_BYTES/3)*4||! /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(s))return false;const b=Buffer.from(s,'base64');if(b.length>ICON_MAX_BYTES||b.toString('base64')!==s||!b.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))return false;let pos=8,channels=0,ended=false;const data:Buffer[]=[];while(pos+12<=b.length){const n=b.readUInt32BE(pos),end=pos+12+n;if(end>b.length)return false;const t=b.toString('ascii',pos+4,pos+8),x=b.subarray(pos+8,pos+8+n);if(pngCrc(b.subarray(pos+4,pos+8+n))!==b.readUInt32BE(pos+8+n))return false;if(pos===8){if(t!=='IHDR'||n!==13||x.readUInt32BE(0)!==64||x.readUInt32BE(4)!==64||x[8]!==8||![2,6].includes(x[9])||x[10]!==0||x[11]!==0||x[12]!==0)return false;channels=x[9]===6?4:3}else if(t==='IDAT'){data.push(x)}else if(t==='IEND'){if(n!==0||end!==b.length||!data.length)return false;ended=true;break}else if(!['sRGB','pHYs','gAMA','cHRM'].includes(t)||data.length||!({sRGB:1,pHYs:9,gAMA:4,cHRM:32} as Obj)[t]||n!==({sRGB:1,pHYs:9,gAMA:4,cHRM:32} as Obj)[t])return false;pos=end}if(!ended)return false;const stride=64*channels+1,len=64*stride,decoded=inflateSync(Buffer.concat(data),{maxOutputLength:len});return decoded.length===len&&Array.from({length:64},(_,i)=>decoded[i*stride]).every(x=>x<=4)}catch{return false}}
-const segmenter=new Intl.Segmenter(undefined,{granularity:'grapheme'});
-function iconValid(v:any):v is string{if(typeof v!=='string')return false;if(ICONS.includes(v))return true;if(v.startsWith(iconPrefix))return pngIcon(v);if(!v.startsWith('emoji:'))return false;const e=v.slice(6);if(!e||[...e].length>32||[...segmenter.segment(e)].length!==1)return false;return /^\p{Regional_Indicator}{2}$/u.test(e)||/^[#*0-9]\uFE0F?\u20E3$/u.test(e)||/^\p{Extended_Pictographic}[\p{Extended_Pictographic}\p{Emoji_Modifier}\uFE0F\uFE0E\u200D\u{E0020}-\u{E007F}]*$/u.test(e)}
-const iconLabel=(v:any)=>v===''?'无图标':typeof v==='string'&&v.startsWith(iconPrefix)?'自定义图片':typeof v==='string'&&v.startsWith('emoji:')?v.slice(6):v;
-function iconBytes(states:any[]){let total=0;for(const e of states)for(const rows of [e?.state?.groups,e?.state?.icons])if(Array.isArray(rows))for(const row of rows)if(typeof row?.icon==='string'&&(row.icon.startsWith(iconPrefix)||row.icon.startsWith('emoji:')))total+=Buffer.byteLength(row.icon,'utf8');return total}
-const exportBudget=(r:Root)=>{const text=JSON.stringify({format:'orca-session-groups',version:1,preferences:r.prefs,bots:r.states,slots:r.slots,skippedReferences:9007199254740991,skippedBots:9007199254740991},null,2);return {chars:text.length,bytes:Buffer.byteLength(text,'utf8')}}
-const avatarBytes=(p:Prefs)=>Object.values(p.avatar??{}).reduce((sum,v)=>sum+Buffer.byteLength(v,'utf8'),0)
-function assertIconBudget(next:Root,prior:Root){const n=iconBytes(next.states)+avatarBytes(next.prefs),p=iconBytes(prior.states)+avatarBytes(prior.prefs);if(!n)return;if(n>ICON_QUOTA&&n>p)bad('自定义图标总容量超过 256 KiB，请减少图片或图标。');const a=exportBudget(next),b=exportBudget(prior);if(a.chars>500000&&(!p||n>p||a.chars>b.chars)||a.bytes>1000000&&(!p||n>p||a.bytes>b.bytes))bad('含自定义图标的完整配置超过导入导出容量限制，请减少图片或配置。')}
-export const defaults={showTime:true,showCount:true,density:'compact',chatSort:'recent',groupSort:'manual',rememberFold:true,aboutText:'会话分组',theme:'system',scene:'auto',avatar:{default:'',busy:'',waiting:'',sleep:''}}
-type Prefs=typeof defaults
-type Group={id:string,name:string,fold:boolean,color?:string,icon?:string,pinned?:boolean,sort?:'recent'|'name'|'manual'}
-type State={rev:number,groups:Group[],links:{chat:string,group:string}[],unfolded:boolean,hidden:string[],order:string[],icons:{chat:string,icon:string}[]}
-type Slot={slot:number,bot:string,chat:string}
-type Root={rev:number,prefs:Prefs,states:{bot:string,state:State}[],slots:Slot[]}
-const partition=(groups:Group[]):Group[]=>[...groups.filter(g=>g.pinned===true),...groups.filter(g=>g.pinned!==true)]
-const blank=():State=>({rev:0,groups:[],links:[],unfolded:true,hidden:[],order:[],icons:[]})
-const isObj=(x:any)=>x!==null&&typeof x==='object'&&!Array.isArray(x)
-const exact=(x:any,keys:string[])=>isObj(x)&&Object.keys(x).every(k=>keys.includes(k))
-const uniq=(a:any[])=>new Set(a).size===a.length
-const slotKey=(s:Slot)=>JSON.stringify([s.bot,s.chat]);function validSlots(v:any):Slot[]{if(v===undefined)return [];if(!Array.isArray(v)||v.length>9||!v.every(x=>exact(x,['slot','bot','chat'])&&Number.isInteger(x.slot)&&x.slot>=1&&x.slot<=9&&arg(x.bot)&&arg(x.chat))||!uniq(v.map(x=>x.slot))||!uniq(v.map(slotKey)))bad('编号配置重复或无效');return v.map(x=>({slot:x.slot,bot:x.bot,chat:x.chat})).sort((a,b)=>a.slot-b.slot)}
-function aboutText(v:any):string{if(typeof v!=='string'||!v.trim()||[...v.trim()].length>18||/[\x00-\x1f\x7f]/.test(v))bad('关于文字须为 1–18 个字符');return v.trim()}
-const AVATAR_KEYS=['default','busy','waiting','sleep'] as const;
-function avatarOf(v:any):Prefs['avatar']{if(!exact(v,[...AVATAR_KEYS])||AVATAR_KEYS.some(k=>!Object.prototype.hasOwnProperty.call(v,k)||typeof v[k]!=='string'||v[k]!==''&&(!v[k].startsWith(iconPrefix)||!pngIcon(v[k]))))bad('自定义形象格式无效');return Object.fromEntries(AVATAR_KEYS.map(k=>[k,v[k]])) as Prefs['avatar']}
-const samePref=(a:any,b:any)=>isObj(a)&&isObj(b)?JSON.stringify(a)===JSON.stringify(b):a===b;
-function prefs(p:any):Prefs{if(!exact(p,Object.keys(defaults))||Object.keys(defaults).filter(k=>k!=='aboutText'&&k!=='theme'&&k!=='scene'&&k!=='avatar').some(k=>!Object.prototype.hasOwnProperty.call(p,k))||!['showTime','showCount','rememberFold'].every(k=>typeof p[k]==='boolean')||!['compact','comfortable'].includes(p.density)||!['recent','manual'].includes(p.chatSort)||!['recent','manual'].includes(p.groupSort)||Object.prototype.hasOwnProperty.call(p,'theme')&&!['system','light','dark'].includes(p.theme)||Object.prototype.hasOwnProperty.call(p,'scene')&&!['auto','sunrise','day','dusk','night'].includes(p.scene))bad('设置格式无效');return {...p,aboutText:aboutText(p.aboutText===undefined?defaults.aboutText:p.aboutText),theme:p.theme??defaults.theme,scene:p.scene??defaults.scene,avatar:avatarOf(Object.prototype.hasOwnProperty.call(p,'avatar')?p.avatar:defaults.avatar)}}
-function strings(v:any,label:string):string[]{if(!Array.isArray(v)||v.length>15000||!v.every(arg)||!uniq(v))bad(label+'包含无效或重复 ID');return [...v]}
-function stateOf(raw:any,strict=false):State{
- if(raw==null&&!strict)return blank()
- if(!isObj(raw)||!Number.isSafeInteger(raw.rev)||raw.rev<0||!Array.isArray(raw.groups)||raw.groups.length>1000||!Array.isArray(raw.links)||raw.links.length>15000||typeof raw.unfolded!=='boolean')bad('分组记录异常，未覆盖原记录')
- if(strict&&!exact(raw,['rev','groups','links','unfolded','hidden','order','icons']))bad('分组配置含未知字段')
- const groups=partition(raw.groups.map((g:any)=>{if(!exact(g,['id','name','fold','color','icon','pinned','sort'])||!arg(g.id)||typeof g.fold!=='boolean'||g.color!==undefined&&!colorValid(g.color)||g.icon!==undefined&&g.icon!==''&&!iconValid(g.icon)||g.pinned!==undefined&&typeof g.pinned!=='boolean'||g.sort!==undefined&&!['recent','name','manual'].includes(g.sort))bad('分组样式或 ID 无效');const name=nameOf(g.name);if(name==='未分组')bad('分组名不能使用未分组');return {id:g.id,name,fold:g.fold,...(g.color!==undefined?{color:colorOf(g.color)}:{}),...(g.icon!==undefined?{icon:g.icon}:{}),...(g.pinned!==undefined?{pinned:g.pinned}:{}),...(g.sort!==undefined?{sort:g.sort}:{})}}))
- if(!uniq(groups.map(g=>g.id))||!uniq(groups.map(g=>g.name.toLocaleLowerCase())))bad('重复分组名称或 ID')
- const ids=new Set(groups.map(g=>g.id)),links=raw.links.map((l:any)=>{if(!exact(l,['chat','group'])||!arg(l.chat)||!ids.has(l.group))bad('无效或孤立的分组关联');return {chat:l.chat,group:l.group}})
- if(!uniq(links.map(l=>l.chat)))bad('重复会话关联')
- const rawIcons=raw.icons??[];if(!Array.isArray(rawIcons)||rawIcons.length>15000||!rawIcons.every(x=>exact(x,['chat','icon'])&&arg(x.chat)&&iconValid(x.icon))||!uniq(rawIcons.map(x=>x.chat)))bad('会话图标记录无效或重复');return {rev:raw.rev,groups,links,unfolded:raw.unfolded,hidden:strings(raw.hidden??[],'隐藏会话'),order:strings(raw.order??[],'排序'),icons:rawIcons.map(x=>({chat:x.chat,icon:x.icon}))}
-}
-const cliTimeout=(args:string[])=>{
- if(args[0]==='agent')return 6500
- if(args[0]==='bot'&&args[1]==='item')return 6500
- if(args[0]==='bot'&&args[1]==='list')return 6500
- if(args[0]==='bot'&&args[1]==='chats'&&args[2]==='--bot')return 6500
- return 15000
-}
-async function cli(args:string[]):Promise<Obj>{
- if(process.platform!=='win32'||!process.env.LOCALAPPDATA)bad('此版本仅支持本机 Windows')
- const bin=join(process.env.LOCALAPPDATA!,'Programs','orca','resources','bin','orca.exe')
- return new Promise((resolve,reject)=>execFile(bin,[...args,'--environment','local','--json'],{encoding:'utf8',windowsHide:true,shell:false,timeout:cliTimeout(args),maxBuffer:32*1024*1024},(e,out)=>{if(e)return reject(new Error(e.killed?'访问本机 Orca 超时，请稍后重试。':'无法访问本机 Orca，请确认客户端已运行后点刷新。'));try{const x=JSON.parse(out);if(x.ok!==true||!x.result)throw Error();resolve(x.result)}catch{reject(new Error('Orca 未返回预期的列表或操作回执。'))}}))
-}
-const project=(x:Obj)=>({id:x.id,title:typeof x.title==='string'&&x.title?x.title:'未命名会话',home:x.home===true,...(Number.isSafeInteger(x.lastActivityAt)&&x.lastActivityAt>=946684800000&&x.lastActivityAt<=Date.now()+60000?{lastActivityAt:x.lastActivityAt}:{})})
-type Chat=ReturnType<typeof project>
-const recent=(a:Chat,b:Chat)=>(b.lastActivityAt??0)-(a.lastActivityAt??0)
-const visibleOrder=(rows:Chat[],s:State,group:string|null)=>{const at=new Map(s.order.map((id,i)=>[id,i])),map=new Map(s.links.map(x=>[x.chat,x.group])),hidden=new Set(s.hidden);return rows.filter(c=>!c.home&&!hidden.has(c.id)&&(map.get(c.id)??null)===group).sort((a,b)=>(at.get(a.id)??Number.MAX_SAFE_INTEGER)-(at.get(b.id)??Number.MAX_SAFE_INTEGER)||recent(a,b))}
-export function makeApi(storage:any,run:(a:string[])=>Promise<Obj>=cli){
- let totalLocalBots=0,bots=new Map<string,string>(),members=new Map<string,Chat[]>(),pending:Promise<any>=Promise.resolve(),draft:{token:string,rev:number,config:Obj}|null=null,statusFlight:Promise<any>|null=null,lastStatus:any=null,jumpUntil=0
- const serialize=<T>(f:()=>Promise<T>)=>{const p=pending.then(f);pending=p.catch(()=>{});return p}
- const root=async():Promise<Root>=>{const x=await storage.get(ROOT);if(x==null)return {rev:0,prefs:{...defaults},states:[],slots:[]};if(!exact(x,['rev','prefs','states','slots'])||!Number.isSafeInteger(x.rev)||x.rev<0||!Array.isArray(x.states)||!uniq(x.states.map((v:any)=>v.bot)))bad('插件配置异常，未覆盖');return {rev:x.rev,prefs:prefs(x.prefs),slots:validSlots(x.slots),states:x.states.map((v:any)=>{if(!arg(v.bot))bad('Bot ID 无效');return {bot:v.bot,state:v.state}})}}
- const getState=async(r:Root,bot:string)=>{const entry=r.states.find(x=>x.bot===bot);if(entry){if(entry.state==null)bad('该 Bot 的分组记录异常，未覆盖原记录');return stateOf(entry.state)}return stateOf(await storage.get(sk(bot)))}
- const writeState=(r:Root,bot:string,s:State)=>{const checked=stateOf(s,true);r.states=r.states.filter(x=>x.bot!==bot);r.states.push({bot,state:checked})}
- const completeBudgetRoot=async(r:Root)=>{const list=[...r.states];for(const bot of bots.keys())if(!list.some(x=>x.bot===bot)){try{list.push({bot,state:await getState(r,bot)})}catch{}}return {...r,states:list}}
- const checkIconBudget=async(next:Root,prior:Root)=>{assertIconBudget(await completeBudgetRoot(next),await completeBudgetRoot(prior))}
- const commit=async(r:Root,guard?:()=>void)=>{await checkIconBudget(r,await root());guard?.();r.rev++;await storage.set(ROOT,r);draft=null}
- const owner=(id:any)=>{if(!arg(id)||!bots.has(id))bad('请选择当前列表中的本机 Bot');return bots.get(id)!}
- const ensureOwner=async(id:any)=>{if(!arg(id))bad('请选择当前列表中的本机 Bot');if(!bots.has(id))await api.bots();return owner(id)}
- const rows=async(bot:string)=>{const a=await run(['bot','chats','--bot',owner(bot)]);if(!Array.isArray(a.chats))bad('会话列表格式异常');const c=a.chats.filter((x:Obj)=>x&&!x.closed&&arg(x.id)).map(project);members.set(bot,c);return c}
- const ensureMembers=async(bot:string)=>{if(!members.has(bot))await rows(bot)}
- const known=(bot:string,id:any)=>{const c=members.get(bot)?.find(x=>x.id===id);if(!arg(id)||!c)bad('会话不属于所选 Bot 或已移除，请刷新');return c}
- const checkOrd=(bot:string,id:any)=>{const c=known(bot,id);if(c.home)bad('主聊天始终置顶，不能隐藏、归组或排序');return c}
- async function readImport(text:any){
- if(typeof text!=='string'||text.length>500000||Buffer.byteLength(text,'utf8')>1000000)bad('配置为空或超过 1 MB')
- let x:any;try{x=JSON.parse(text)}catch{bad('JSON 格式错误，请检查后重试')}
- if(!exact(x,['format','version','preferences','bots','skippedReferences','skippedBots','slots'])||x.format!=='orca-session-groups'||x.version!==1||!Array.isArray(x.bots)||x.bots.length>100||!uniq(x.bots.map((e:any)=>e?.bot))||['skippedReferences','skippedBots'].some(k=>x[k]!==undefined&&(!Number.isSafeInteger(x[k])||x[k]<0)))bad('配置格式、版本或 Bot 列表无效')
- const p=prefs(x.preferences),r=await root();if(!Object.prototype.hasOwnProperty.call(x.preferences,'aboutText'))p.aboutText=r.prefs.aboutText;if(!Object.prototype.hasOwnProperty.call(x.preferences,'theme'))p.theme=r.prefs.theme;if(!Object.prototype.hasOwnProperty.call(x.preferences,'scene'))p.scene=r.prefs.scene;if(!Object.prototype.hasOwnProperty.call(x.preferences,'avatar'))p.avatar=r.prefs.avatar;const slots=x.slots===undefined?r.slots:validSlots(x.slots);let groups=0,links=0,hidden=0,oldGroups=0,oldLinks=0,oldHidden=0,changedBots=0;const result=[],details:Obj[]=[];let detailCount=0;const detail=(x:Obj)=>{detailCount++;if(details.length<300){const clip=(v:any)=>typeof v==='string'&&v.length>500?v.slice(0,500)+'…（内容过长）':v;details.push(Object.fromEntries(Object.entries(x).map(([k,v])=>[k,clip(v)])))}}
- for(const e of x.bots){if(!exact(e,['bot','state'])||!arg(e.bot)||!bots.has(e.bot))bad('存在未知 Bot ID，未导入任何配置');const s=stateOf(e.state,true),cs=await rows(e.bot),allowed=new Set(cs.filter(c=>!c.home).map(c=>c.id));for(const id of [...s.links.map(l=>l.chat),...s.hidden,...s.order,...s.icons.map(i=>i.chat)])if(!allowed.has(id))bad('存在未知、已关闭或主聊天 ID，未导入任何配置');const old=await getState(r,e.bot);oldGroups+=old.groups.length;oldLinks+=old.links.length;oldHidden+=old.hidden.length;if(JSON.stringify({...old,rev:0})!==JSON.stringify({...s,rev:0})){changedBots++;const bot=bots.get(e.bot),prior=new Map(old.groups.map(g=>[g.id,g])),next=new Map(s.groups.map(g=>[g.id,g]));for(const g of old.groups){const n=next.get(g.id);if(!n)detail({bot,kind:'分组',label:g.name,before:'存在',after:'移除'});else if(JSON.stringify(g)!==JSON.stringify(n))detail({bot,kind:'分组',label:g.name,before:g.name+' / '+(g.color??'自动')+' / '+iconLabel(g.icon??'folder')+' / '+(g.fold?'折叠':'展开')+' / '+(g.pinned?'置顶':'普通')+' / '+(g.sort??'全局'),after:n.name+' / '+(n.color??'自动')+' / '+iconLabel(n.icon??'folder')+' / '+(n.fold?'折叠':'展开')+' / '+(n.pinned?'置顶':'普通')+' / '+(n.sort??'全局')})}for(const g of s.groups)if(!prior.has(g.id))detail({bot,kind:'分组',label:g.name,before:'不存在',after:'新增'});const ol=new Map(old.links.map(l=>[l.chat,l.group])),nl=new Map(s.links.map(l=>[l.chat,l.group]));for(const c of cs.filter(c=>!c.home)){const before=prior.get(ol.get(c.id)??'')?.name??'未分组',after=next.get(nl.get(c.id)??'')?.name??'未分组';if(before!==after||ol.get(c.id)!==nl.get(c.id))detail({bot,kind:'会话归组',label:c.title,before,after});const oh=old.hidden.includes(c.id),nh=s.hidden.includes(c.id);if(oh!==nh)detail({bot,kind:'会话显示',label:c.title,before:oh?'隐藏':'显示',after:nh?'隐藏':'恢复至 '+after});const oi=old.icons.find(i=>i.chat===c.id)?.icon??'无',ni=s.icons.find(i=>i.chat===c.id)?.icon??'无';if(oi!==ni)detail({bot,kind:'会话图标',label:c.title,before:iconLabel(oi),after:iconLabel(ni)})}if(JSON.stringify(old.groups.map(g=>g.id))!==JSON.stringify(s.groups.map(g=>g.id)))detail({bot,kind:'顺序',label:'分组顺序',before:old.groups.map(g=>g.name).join('、'),after:s.groups.map(g=>g.name).join('、')});if(JSON.stringify(old.order)!==JSON.stringify(s.order)){const titles=new Map(cs.map(c=>[c.id,c.title]));detail({bot,kind:'顺序',label:'会话手动排序',before:old.order.map(i=>titles.get(i)).filter(Boolean).join('、'),after:s.order.map(i=>titles.get(i)).filter(Boolean).join('、')})}if(old.unfolded!==s.unfolded)detail({bot,kind:'展开',label:'未分组',before:old.unfolded?'展开':'折叠',after:s.unfolded?'展开':'折叠'})}groups+=s.groups.length;links+=s.links.length;hidden+=s.hidden.length;result.push({bot:e.bot,state:s})}
- for(const k of Object.keys(defaults) as (keyof Prefs)[])if(k==='avatar'){for(const state of AVATAR_KEYS)if(r.prefs.avatar[state]!==p.avatar[state])detail({bot:'全局',kind:'设置',label:'avatar.'+state,before:r.prefs.avatar[state]?'原自定义图片':'默认形象',after:p.avatar[state]?'新自定义图片':'默认形象'})}else if(!samePref(r.prefs[k],p[k]))detail({bot:'全局',kind:'设置',label:k,before:r.prefs[k],after:p[k]});for(let n=1;n<=9;n++){const before=r.slots.find(s=>s.slot===n),after=slots.find(s=>s.slot===n);if(JSON.stringify(before)!==JSON.stringify(after)){const label=(s:Slot|undefined)=>{if(!s)return '未绑定';const b=bots.get(s.bot);const c=members.get(s.bot)?.find(x=>x.id===s.chat);return (b||'未知 Bot')+' / '+(c?.title||'未匹配会话（保留不可用编号）')};detail({bot:'全局',kind:'编号',label:'编号 '+n,before:label(before),after:label(after)})}}return {config:{preferences:p,bots:result,slots},summary:{bots:result.length,groups,links,hidden,oldGroups,oldLinks,oldHidden,changedBots,settings:JSON.stringify(r.prefs)!==JSON.stringify(p),details,detailCount},rev:r.rev}
- }
- const DISMISS='local.groups.dismiss.v1'
- type Dismiss={bot:string,chat:string,ids:string[],agent:boolean,nonce?:string}
- const dismissKey=(bot:string,chat:string)=>JSON.stringify([bot,chat])
- const dismissed=async():Promise<Dismiss[]>=>{const raw=await storage.get(DISMISS);if(raw==null)return [];if(!Array.isArray(raw)||raw.length>15000||!raw.every(d=>exact(d,['bot','chat','ids','agent','nonce'])&&(d.nonce===undefined||arg(d.nonce))&&arg(d.bot)&&arg(d.chat)&&typeof d.agent==='boolean'&&Array.isArray(d.ids)&&d.ids.length<=400&&d.ids.every(arg)&&uniq(d.ids))||!uniq(raw.map(d=>dismissKey(d.bot,d.chat))))bad('提醒记录异常，未修改原记录');return raw}
- const token=(snap:Obj,b:Obj,c:Obj)=>createHash('sha256').update(JSON.stringify([snap.at,b.bot,c.id,c.needsIds,c.waiting])).digest('hex')
- const isDismissed=(c:Obj,rec:Dismiss|undefined)=>c.state==='needs'&&!!rec&&c.needsIds.every(id=>rec.ids.includes(id))&&(!c.waiting||rec.agent)
- const restoreToken=(snap:Obj,b:Obj,c:Obj,rec:Dismiss)=>createHash('sha256').update(JSON.stringify(['restore',token(snap,b,c),rec.nonce??'legacy',rec.ids,rec.agent])).digest('hex')
- const decorate=async(snap:Obj,reconcile=false)=>{const old=await dismissed(),index=new Map(old.map(d=>[dismissKey(d.bot,d.chat),d]));let changed=false,count=0
-  const result=structuredClone(snap),config=await root(),slotMap=new Map(config.slots.map(s=>[dismissKey(s.bot,s.chat),s.slot]));for(const b of result.bots){let hidden:Set<string>|null=null;try{hidden=new Set((await getState(config,b.bot)).hidden)}catch{}for(const c of b.chats){c.hidden=hidden?hidden.has(c.id):null;c.slot=slotMap.get(dismissKey(b.bot,c.id))??null;const k=dismissKey(b.bot,c.id),d=index.get(k);if(d&&reconcile){const ids=c.itemComplete?d.ids.filter(id=>c.observedIds.includes(id)):d.ids,agent=d.agent&&(!c.agentObserved||c.waiting);if(ids.length!==d.ids.length||agent!==d.agent){changed=true;if(ids.length||agent)index.set(k,{...d,ids,agent});else index.delete(k)}}
-   const rec=index.get(k);c.dismissed=isDismissed(c,rec);if(c.dismissed)count++;c.dismissToken=c.state==='needs'?(c.dismissed?restoreToken(snap,b,c,rec!):token(snap,b,c)):null;delete c.needsIds;delete c.observedIds;delete c.agentObserved
-  }}if(changed)await storage.set(DISMISS,[...index.values()]);result.summary.dismissed=count;return result}
- const mutate=async(r:Root,s:State,p:Obj)=>{const g=s.groups.find(v=>v.id===p.group),unique=(n:string)=>n!=='未分组'&&!s.groups.some(x=>x.id!==(p.op==='rename'?p.group:null)&&x.name.toLocaleLowerCase()===n.toLocaleLowerCase())
- if(p.op==='create'||p.op==='rename'){const n=nameOf(p.name);if(!unique(n))bad('该组名已存在');if(p.op==='create'){if(s.groups.length>=1000)bad('每个 Bot 最多 1000 个分组');s.groups.push({id:randomUUID(),name:n,fold:false})}else if(g)g.name=n;else bad('分组不存在')}
- else if(p.op==='remove'&&g){s.groups=s.groups.filter(x=>x.id!==g.id);s.links=s.links.filter(x=>x.group!==g.id);s.unfolded=true}
- else if(p.op==='fold'&&p.group===null)s.unfolded=!s.unfolded
- else if(p.op==='fold'&&g)g.fold=!g.fold
- else if(p.op==='style'&&g){if(!colorValid(p.color)||p.icon!==''&&!iconValid(p.icon))bad('颜色或图标无效');g.color=colorOf(p.color);g.icon=p.icon}
- else if(p.op==='setGroupPinned'&&g){if(typeof p.pinned!=='boolean')bad('置顶值无效');if(!!g.pinned===p.pinned)return false;g.pinned=p.pinned;s.groups=partition([...s.groups.filter(x=>x!==g),g])}
- else if(p.op==='setGroupSort'&&g){if(!['recent','name','manual'].includes(p.sort))bad('排序方式无效');if(g.sort===p.sort)return false;g.sort=p.sort}
- else if(p.op==='moveGroupPosition'&&g){if(r.prefs.groupSort!=='manual')bad('仅手动模式可调整分组位置');const peers=s.groups.filter(x=>!!x.pinned===!!g.pinned);if(!Number.isInteger(p.index)||p.index<0||p.index>=peers.length)bad('分组位置无效');const i=peers.indexOf(g);if(i===p.index)return false;peers.splice(i,1);peers.splice(p.index,0,g);let k=0;s.groups=s.groups.map(x=>!!x.pinned===!!g.pinned?peers[k++]:x)}
- else if(p.op==='chatIcon'){checkOrd(p.bot,p.chat);if(p.icon!==''&&!iconValid(p.icon))bad('会话图标无效');s.icons=s.icons.filter(x=>x.chat!==p.chat);if(p.icon)s.icons.push({chat:p.chat,icon:p.icon})}
- else if(p.op==='hide'||p.op==='restore'){checkOrd(p.bot,p.chat);s.hidden=s.hidden.filter(x=>x!==p.chat);if(p.op==='hide')s.hidden.push(p.chat)}
- else if(p.op==='restoreAll')s.hidden=[]
- else if(['batchMove','batchHide','batchRestore'].includes(p.op)){const ids=strings(p.chats,'批量会话');if(!ids.length||ids.length>500)bad('一次选择 1 至 500 条会话');for(const id of ids)checkOrd(p.bot,id);if(p.op==='batchMove'){if(p.group!==null&&!g)bad('目标分组不存在');s.links=s.links.filter(l=>!ids.includes(l.chat));if(g)for(const chat of ids)s.links.push({chat,group:g.id});s.order=s.order.filter(i=>!ids.includes(i));s.order.push(...ids)}else if(p.op==='batchHide'){s.hidden=[...new Set([...s.hidden,...ids])]}else{s.hidden=s.hidden.filter(i=>!ids.includes(i))}}
- else if(p.op==='move'&&(p.group===null||g)){checkOrd(p.bot,p.chat);s.links=s.links.filter(x=>x.chat!==p.chat);if(g)s.links.push({chat:p.chat,group:g.id});s.order=s.order.filter(x=>x!==p.chat);s.order.push(p.chat)}
- else if(p.op==='reorderGroupsExact'){if(r.prefs.groupSort!=='manual'||p.group!==null)bad('仅手动模式可拖动排序');const ids=strings(p.groups,'分组顺序'),before=s.groups.map(x=>x.id);if(ids.length!==before.length||ids.some(id=>!before.includes(id)))bad('分组列表已变化，请刷新后重试');if(JSON.stringify(ids)===JSON.stringify(before))return false;const by=new Map(s.groups.map(x=>[x.id,x]));const next=ids.map(id=>by.get(id)!);if(next.some((x,i)=>!!x.pinned!==!!s.groups[i].pinned))bad('置顶与普通分组不能跨区排序');s.groups=next}
- else if(p.op==='reorderChatsExact'&&(p.group===null||g)){if((g?.sort??r.prefs.chatSort)!=='manual')bad('仅手动模式可拖动排序');const ids=strings(p.chats,'会话顺序'),live=await rows(p.bot),before=visibleOrder(live,s,p.group).map(c=>c.id);if(ids.length!==before.length||ids.some(id=>!before.includes(id)))bad('组内会话列表已变化，请刷新后重试');if(JSON.stringify(ids)===JSON.stringify(before))return false;const target=new Set(before);let i=0;const order=s.order.map(id=>target.has(id)?ids[i++]:id);order.push(...ids.slice(i));s.order=order}
- else if(p.op==='reorderGroup'&&g){if(!['up','down'].includes(p.direction))bad('排序方向无效');const i=s.groups.indexOf(g),j=i+(p.direction==='up'?-1:1);if(r.prefs.groupSort!=='manual'||j<0||j>=s.groups.length||!!s.groups[j].pinned!==!!g.pinned)bad('已到边界或非手动模式');[s.groups[i],s.groups[j]]=[s.groups[j],s.groups[i]]}
- else if(p.op==='reorderChat'&&(p.group===null||g)){if(g?.sort&&g.sort!=='manual')bad('仅手动模式可排序');checkOrd(p.bot,p.chat);if(!['up','down'].includes(p.direction))bad('排序方向无效');const a=visibleOrder(members.get(p.bot)??[],s,p.group).map(c=>c.id),i=a.indexOf(p.chat),j=i+(p.direction==='up'?-1:1);if(i<0||j<0||j>=a.length)bad('会话不在当前组或已到边界');[a[i],a[j]]=[a[j],a[i]];s.order=[...s.order.filter(x=>!a.includes(x)),...a]}
- else bad('分组不存在或操作无效')
- return true}
- let lastBridge:{receipt:string,revision:number,bot:string,prior:State,prefs:Prefs,changedState:boolean}|null=null
- const bridgeRead=async(bot:any)=>{await api.bots();owner(bot);const cs=await rows(bot);if(!uniq(cs.map(c=>c.id)))bad('会话 ID 重复，请刷新后重试');return cs}
- const bridgePrepare=async(p:Obj)=>{if(!Number.isSafeInteger(p.revision)||!Array.isArray(p.operations)||!p.operations.length||p.operations.length>50)bad('提案版本或操作数量无效');const cs=await bridgeRead(p.bot),r=await root();if(r.rev!==p.revision)bad('配置已变化，请重新预览');const s=await getState(r,p.bot),prior=structuredClone(s),priorPrefs=structuredClone(r.prefs),by=new Map(cs.map(c=>[c.id,c])),refs=new Map<string,string>(),preview:Obj[]=[];let changedState=false;
-  const label=(g:string|null)=>s.groups.find(x=>x.id===g)?.name??'未分组';const detail=(kind:string,label:string,before:any,after:any)=>preview.push({kind,label,before,after});
-  for(const op of p.operations){if(!isObj(op))bad('无效操作');if(op.op==='createGroup'){if(!exact(op,['op','name','ref'])||op.ref!==undefined&&(!arg(op.ref)||!op.ref.startsWith('new:')||!op.ref.slice(4).trim()||refs.has(op.ref)))bad('分组创建参数无效');await mutate(r,s,{bot:p.bot,op:'create',name:op.name});const g=s.groups.at(-1)!;if(op.ref!==undefined)refs.set(op.ref,g.id);detail(op.op,g.name,'不存在','创建分组');changedState=true}
-   else if(['moveChats','hideChats','restoreChats'].includes(op.op)){const moving=op.op==='moveChats';if(!exact(op,moving?['op','chats','group']:['op','chats']))bad('会话操作参数无效');const ids=strings(op.chats,'会话');if(!ids.length||ids.length>500)bad('一次选择 1 至 500 条会话');let target:string|null=null;if(moving){if(op.group!==null&&!arg(op.group))bad('目标分组无效');target=op.group===null?null:refs.get(op.group)??op.group;if(target!==null&&!s.groups.some(g=>g.id===target))bad('目标分组不存在')}
-    for(const id of ids){const c=by.get(id);if(!c||c.home)bad('会话不存在、属于其他 Bot 或为主聊天');const before=moving?label(s.links.find(x=>x.chat===id)?.group??null):s.hidden.includes(id)?'隐藏':'显示',after=moving?label(target):op.op==='hideChats'?'隐藏':'显示';detail(op.op,c.title,before,after)}
-    await mutate(r,s,{bot:p.bot,op:moving?'batchMove':op.op==='hideChats'?'batchHide':'batchRestore',group:target,chats:ids});changedState=true}
-   else if(op.op==='appearance'){if(!exact(op,['op','patch'])||!exact(op.patch,['title','theme','scene','avatar'])||!Object.keys(op.patch).length)bad('外观设置参数无效');const x=op.patch,next={...r.prefs};if(Object.hasOwn(x,'title'))next.aboutText=aboutText(x.title);for(const k of ['theme','scene'] as const)if(Object.hasOwn(x,k))next[k]=x[k];if(Object.hasOwn(x,'avatar')){if(!exact(x.avatar,[...AVATAR_KEYS])||!Object.keys(x.avatar).length)bad('自定义形象参数无效');next.avatar={...next.avatar,...x.avatar}}const checked=prefs(next);for(const k of ['aboutText','theme','scene'] as const)if(checked[k]!==r.prefs[k])detail(op.op,k==='aboutText'?'title':k,r.prefs[k],checked[k]);for(const k of AVATAR_KEYS)if(checked.avatar[k]!==r.prefs.avatar[k])detail(op.op,'avatar.'+k,r.prefs.avatar[k]?'原自定义图片':'默认形象',checked.avatar[k]?'新自定义图片':'默认形象');r.prefs=checked}
-   else bad('不支持的提案操作')}
-  const checked=stateOf(s,true);if(changedState){checked.rev++;writeState(r,p.bot,checked)}await checkIconBudget(r,{...r,prefs:priorPrefs,states:[...r.states.filter(x=>x.bot!==p.bot),{bot:p.bot,state:prior}]});return {r,prior,priorPrefs,changedState,preview}}
- const api={
- async bridgeRevision(){return (await root()).rev},
- async bridgeSnapshot(p:Obj){return serialize(async()=>{const cs=await bridgeRead(p.bot),r=await root(),s=await getState(r,p.bot),b=lastStatus&&Date.now()-lastStatus.at<=90000?lastStatus.bots.find(x=>x.bot===p.bot):null;const status=new Map((b?.chats??[]).map(c=>[c.id,c.state]));return {revision:r.rev,bot:{id:p.bot,name:owner(p.bot)},groups:s.groups.map(g=>({id:g.id,name:g.name})),chats:cs.map(c=>({id:c.id,title:c.title,home:c.home,group:c.home?null:s.links.find(l=>l.chat===c.id)?.group??null,hidden:!c.home&&s.hidden.includes(c.id),status:status.get(c.id)??'unknown'})),appearance:{title:r.prefs.aboutText,theme:r.prefs.theme,scene:r.prefs.scene,avatar:Object.fromEntries(AVATAR_KEYS.map(k=>[k,!!r.prefs.avatar[k]]))}}})},
- async bridgePlan(p:Obj){return serialize(async()=>{const x=await bridgePrepare(p);return {revision:x.r.rev,preview:x.preview}})},
- async bridgeApply(p:Obj){return serialize(async()=>{const x=await bridgePrepare(p);if(p.expectedPreview!==undefined&&JSON.stringify(x.preview)!==JSON.stringify(p.expectedPreview))bad('实际预览已变化，请重新确认');const fresh=await root();if(fresh.rev!==p.revision)bad('配置已变化，请重新预览');await commit(x.r,p.guard);lastBridge={receipt:randomUUID(),revision:x.r.rev,bot:p.bot,prior:x.prior,prefs:x.priorPrefs,changedState:x.changedState};return {revision:x.r.rev,preview:x.preview,receipt:lastBridge.receipt}})},
- async bridgeUndo(p:Obj){return serialize(async()=>{const x=lastBridge,r=await root();if(!x||p.receipt!==x.receipt||p.expectedRevision!==r.rev||r.rev!==x.revision)bad('此次提案不能撤销，配置已变化或回执过期');if(x.changedState){const s=await getState(r,x.bot);writeState(r,x.bot,{...x.prior,rev:s.rev+1})}r.prefs=x.prefs;await commit(r,p.guard);lastBridge=null;return {revision:r.rev}})},
- async bots(){const a=await run(['bot','list']);if(!Array.isArray(a.bots))bad('Bot 列表格式异常');const local=a.bots.filter((b:Obj)=>b&&!b.on&&!b.onClient&&!b.environmentId&&arg(b.id)&&arg(b.name));totalLocalBots=a.bots.filter((b:Obj)=>b&&!b.on&&!b.onClient&&!b.environmentId).length;const names=local.map((b:Obj)=>b.name),ids=local.map((b:Obj)=>b.id);bots=new Map(local.filter((b:Obj)=>names.indexOf(b.name)===names.lastIndexOf(b.name)&&ids.indexOf(b.id)===ids.lastIndexOf(b.id)).map((b:Obj)=>[b.id,b.name]));return [...bots].map(([id,name])=>({id,name}))},
- async view(p:Obj){const chats=await rows(p.bot),r=await root();return {chats,state:await getState(r,p.bot),prefs:r.prefs}},
- async open(p:Obj){const n=await ensureOwner(p.bot);await ensureMembers(p.bot);if(arg(p.chat)&&!members.get(p.bot)?.some(x=>x.id===p.chat))await rows(p.bot);const c=known(p.bot,p.chat);await run(['bot','chats','open',c.id,'--bot',n,'--focus']);return {ok:true}},
- async status(p:Obj={}){if(statusFlight)return statusFlight;if(lastStatus&&Date.now()-lastStatus.at<(p.force?2500:10000))return serialize(()=>decorate(lastStatus));statusFlight=(async()=>{try{const list=await api.bots(),total=totalLocalBots;const r=await root();const snap=await collectStatus(run,list,async bot=>(await getState(r,bot)).hidden,Date.now(),total);return await serialize(async()=>{lastStatus=snap;return decorate(snap,true)})}catch{return {at:Date.now(),bots:[],summary:{needs:0,working:0,done:0,idle:0,unknown:0,visible:0},coverage:{totalBots:0,checkedBots:0,chatsComplete:false,agentComplete:false,itemsComplete:false,asksIncluded:false},partial:true,failed:true}}finally{statusFlight=null}})();return statusFlight},
- async dismissReminder(p:Obj){return serialize(async()=>{const snap=lastStatus;if(!snap||Date.now()-snap.at>90000||!arg(p.bot)||!arg(p.chat))bad('提醒已过期，请刷新状态');const b=snap.bots.find(b=>b.bot===p.bot),c=b?.chats.find(c=>c.id===p.chat);if(!c||c.state!=='needs'||p.token!==token(snap,b,c))bad('提醒已变化，请刷新状态');const old=await dismissed(),prior=old.find(d=>d.bot===p.bot&&d.chat===p.chat);if(isDismissed(c,prior))bad('提醒已变化，请刷新状态');const ids=[...new Set([...(prior?.ids??[]),...c.needsIds])];if(ids.length>400)bad('提醒数量过多，请先刷新状态');const next=[...old.filter(d=>d.bot!==p.bot||d.chat!==p.chat),{bot:p.bot,chat:p.chat,ids,agent:!!prior?.agent||c.waiting,nonce:randomUUID()}];if(next.length>15000)bad('提醒记录已满，请恢复后重试');await storage.set(DISMISS,next);return decorate(snap)})},
- async restoreReminder(p:Obj){return serialize(async()=>{const snap=lastStatus;if(!snap||Date.now()-snap.at>90000||!arg(p.bot)||!arg(p.chat))bad('提醒已过期，请刷新状态');const b=snap.bots.find(b=>b.bot===p.bot),c=b?.chats.find(c=>c.id===p.chat),old=await dismissed(),rec=old.find(d=>d.bot===p.bot&&d.chat===p.chat);if(!c||!rec||!isDismissed(c,rec)||p.token!==restoreToken(snap,b,c,rec))bad('提醒已变化，请刷新状态');await storage.set(DISMISS,old.filter(d=>d.bot!==p.bot||d.chat!==p.chat));return decorate(snap)})},
- async listSlots(){const r=await root();if(!r.slots.length)return {rev:r.rev,slots:[]};await api.bots();const map=new Map<string,{chats:Chat[],hidden:Set<string>,verified:boolean}>(),targets=[...new Set(r.slots.map(s=>s.bot))];let cursor=0;const deadline=Date.now()+15000;async function scan(){while(cursor<targets.length){const id=targets[cursor++];if(!bots.has(id)||Date.now()>deadline)continue;try{const cs=await rows(id),h=await getState(r,id);map.set(id,{chats:cs,hidden:new Set(h.hidden),verified:true})}catch{}}}await Promise.all(Array.from({length:Math.min(3,targets.length)},()=>scan()));return {rev:r.rev,slots:r.slots.map(s=>{const b=map.get(s.bot),c=b?.chats.find(x=>x.id===s.chat);return {...s,available:!!c,title:c?.title??null,botName:bots.get(s.bot)??null,hidden:c?b!.hidden.has(s.chat):null,verified:!!b?.verified}})}},
- async assignSlot(p:Obj){return serialize(async()=>{const r=await root();if(r.rev!==p.rev)bad('编号配置已变化，请刷新清单');if(!Number.isInteger(p.slot)||p.slot<1||p.slot>9)bad('编号只能为 1 至 9');await api.bots();owner(p.bot);const c=(await rows(p.bot)).find(x=>x.id===p.chat);if(!c)bad('会话已不存在或不可用');const old=r.slots.find(x=>x.slot===p.slot),existing=r.slots.find(x=>x.bot===p.bot&&x.chat===p.chat);if(old&&old.bot===p.bot&&old.chat===p.chat)return {ok:true};if((old||existing)&&p.confirm!==true)bad('将替换已有编号，请明确确认');r.slots=validSlots([...r.slots.filter(x=>x.slot!==p.slot&&!(x.bot===p.bot&&x.chat===p.chat)),{slot:p.slot,bot:p.bot,chat:p.chat}]);await commit(r);return {ok:true}})},
- async clearSlot(p:Obj){return serialize(async()=>{const r=await root();if(r.rev!==p.rev)bad('编号配置已变化，请刷新清单');if(!Number.isInteger(p.slot)||p.slot<1||p.slot>9)bad('编号只能为 1 至 9');r.slots=r.slots.filter(x=>x.slot!==p.slot);await commit(r);return {ok:true}})},
- async openTarget(p:Obj){await api.bots();const c=(await rows(p.bot)).find(x=>x.id===p.chat);if(!c)bad('会话已不存在或不可用');await run(['bot','chats','open',c.id,'--bot',owner(p.bot),'--focus']);return {ok:true}},
- async openSlot(p:Obj){const r=await root(),s=r.slots.find(x=>x.slot===p.slot);if(!s)bad('编号未绑定');if(p.expectedBot!==undefined&&(s.bot!==p.expectedBot||s.chat!==p.expectedChat))bad('编号已更改，请刷新清单');return api.openTarget(s)},
- async takeJump(){const active=Date.now()<jumpUntil;jumpUntil=0;return {active}},
- async requestJump(){jumpUntil=Date.now()+10000;try{await run(['plugin','open','local.bot-session-groups']);return {ok:true}}catch(e){jumpUntil=0;throw e}},
- async settings(){const r=await root();return r.prefs},
- async readAnchor(p:Obj){await ensureOwner(p.bot);const a=await storage.get('local.groups.anchor.'+encodeURIComponent(p.bot));return a&&arg(a.chat)&&Number.isSafeInteger(a.offset)&&Math.abs(a.offset)<=4000?{chat:a.chat,offset:a.offset}:null},
- async saveAnchor(p:Obj){return serialize(async()=>{await ensureOwner(p.bot);await ensureMembers(p.bot);if(arg(p.chat)&&!members.get(p.bot)?.some(x=>x.id===p.chat))await rows(p.bot);checkOrd(p.bot,p.chat);if(!Number.isSafeInteger(p.offset)||Math.abs(p.offset)>4000)bad('滚动位置无效');await storage.set('local.groups.anchor.'+encodeURIComponent(p.bot),{chat:p.chat,offset:p.offset});return {ok:true}})},
- async saveSettings(p:Obj){return serialize(async()=>{const r=await root(),desired=prefs(p.preferences),base=prefs(p.basePreferences);if(!Object.prototype.hasOwnProperty.call(p.preferences,'theme'))desired.theme=base.theme;if(!Object.prototype.hasOwnProperty.call(p.preferences,'scene'))desired.scene=base.scene;if(!Object.prototype.hasOwnProperty.call(p.preferences,'avatar'))desired.avatar=base.avatar;for(const k of Object.keys(defaults) as (keyof Prefs)[])if(!samePref(desired[k],base[k])&&!samePref(r.prefs[k],base[k])&&!samePref(r.prefs[k],desired[k]))bad('设置已在别处变更，请重新打开设置后重试');const changed=Object.keys(defaults).filter(k=>!samePref(desired[k as keyof Prefs],base[k as keyof Prefs]));if(changed.length){r.prefs=prefs({...r.prefs,...Object.fromEntries(changed.map(k=>[k,desired[k as keyof Prefs]]))});await commit(r)}return r.prefs})},
- async exportConfig(){return serialize(async()=>{const r=await root();const data=[];let skippedReferences=0,skippedBots=0;for(const bot of bots.keys()){let s:State;try{s=await getState(r,bot)}catch{skippedBots++;continue}const live=new Set((await rows(bot)).filter(c=>!c.home).map(c=>c.id)),filter=<T>(a:T[],id:(v:T)=>string)=>{const b=a.filter(x=>live.has(id(x)));skippedReferences+=a.length-b.length;return b};data.push({bot,state:{...s,links:filter(s.links,l=>l.chat),hidden:filter(s.hidden,x=>x),order:filter(s.order,x=>x),icons:filter(s.icons,x=>x.chat)}})}return {format:'orca-session-groups',version:1,preferences:r.prefs,bots:data,slots:r.slots,skippedReferences,skippedBots}})},
- async previewImport(p:Obj){return serialize(async()=>{draft=null;const x=await readImport(p.text);const r=await root();await checkIconBudget({...r,prefs:x.config.preferences,slots:x.config.slots,states:[...r.states.filter(s=>!x.config.bots.some((b:any)=>b.bot===s.bot)),...x.config.bots]},r);draft={token:randomUUID(),rev:x.rev,config:x.config};return {token:draft.token,...x.summary}})},
- async applyImport(p:Obj){return serialize(async()=>{const d=draft;if(!d||p.token!==d.token)bad('请先预览导入内容');const r=await root();if(r.rev!==d.rev){draft=null;bad('配置已变化，请重新预览')}for(const x of d.config.bots){const cs=await rows(x.bot),allowed=new Set(cs.filter(c=>!c.home).map(c=>c.id));for(const id of [...x.state.links.map(l=>l.chat),...x.state.hidden,...x.state.order,...x.state.icons.map(i=>i.chat)])if(!allowed.has(id)){draft=null;bad('会话列表已变化，请重新预览')}const old=await getState(r,x.bot);writeState(r,x.bot,{...x.state,rev:old.rev+1})}r.prefs=d.config.preferences;r.slots=d.config.slots;await commit(r);return {ok:true}})},
- async change(p:Obj){return serialize(async()=>{await ensureOwner(p.bot);const r=await root(),s=await getState(r,p.bot);if(s.rev!==p.rev)bad('分组已在别处更新，请刷新后重试');if(['chatIcon','hide','restore','move','reorderChat','batchMove','batchHide','batchRestore'].includes(p.op)){await ensureMembers(p.bot);const ids=Array.isArray(p.chats)?p.chats:p.chat!==undefined?[p.chat]:[];if(ids.some(id=>arg(id)&&!members.get(p.bot)?.some(x=>x.id===id)))await rows(p.bot)}if(!await mutate(r,s,p))return s;
- s.rev++;writeState(r,p.bot,s);await commit(r);return s
- })}
- }
- return api
-}
-export default function activate(orca:OrcaWorkerApi){
- const a=makeApi(orca.storage),bridge=makeBridge(a);orca.panels.handle("groups.bridgeInfo",()=>bridge.info());orca.panels.handle("groups.bridgeConfigure",p=>bridge.configure(p));orca.panels.handle("groups.bridgeApprove",p=>bridge.approve(p));orca.panels.handle("groups.bridgeReject",p=>bridge.reject(p));orca.panels.handle("groups.bridgeUndo",p=>bridge.undo(p));for(const n of ['bots','view','change','open','settings','saveSettings','exportConfig','previewImport','applyImport','readAnchor','saveAnchor','status','dismissReminder','restoreReminder','listSlots','assignSlot','clearSlot','openTarget','openSlot','takeJump'] as const)orca.panels.handle('groups.'+n,p=>(a[n] as any)(p));if(orca.commands?.register){orca.commands.register('groups.openJump',async()=>{await a.requestJump();orca.panels.post('groups.jump',{requested:true});return '已打开编号清单；点击面板后按数字'});for(let n=1;n<=9;n++)orca.commands.register('groups.jump'+n,async()=>{await a.openSlot({slot:n});return '已打开原会话'})}
-}
+import { makeApi } from './orca-runtime/create-worker-api.ts'
+import { makeBridge } from './mcp-bridge/local-proposal-server.ts'
+export { makeApi }
+export { defaults } from './shared/configuration-types.ts'
 
+// Official Orca plugin entry: register only reviewed panel handlers and native commands.
+export default function activate(orca: OrcaWorkerApi) {
+  const a = makeApi(orca.storage),
+    bridge = makeBridge(a)
+  orca.panels.handle('groups.bridgeInfo', () => bridge.info())
+  orca.panels.handle('groups.bridgeConfigure', (p) => bridge.configure(p))
+  orca.panels.handle('groups.bridgeApprove', (p) => bridge.approve(p))
+  orca.panels.handle('groups.bridgeReject', (p) => bridge.reject(p))
+  orca.panels.handle('groups.bridgeUndo', (p) => bridge.undo(p))
+  for (const n of [
+    'bots',
+    'view',
+    'change',
+    'open',
+    'settings',
+    'saveSettings',
+    'exportConfig',
+    'previewImport',
+    'applyImport',
+    'readAnchor',
+    'saveAnchor',
+    'status',
+    'dismissReminder',
+    'restoreReminder',
+    'listSlots',
+    'assignSlot',
+    'clearSlot',
+    'openTarget',
+    'openSlot',
+    'takeJump'
+  ] as const)
+    orca.panels.handle('groups.' + n, (p) => (a[n] as any)(p))
+  if (orca.commands?.register) {
+    orca.commands.register('groups.openJump', async () => {
+      await a.requestJump()
+      orca.panels.post('groups.jump', { requested: true })
+      return '已打开编号清单；点击面板后按数字'
+    })
+    for (let n = 1; n <= 9; n++)
+      orca.commands.register('groups.jump' + n, async () => {
+        await a.openSlot({ slot: n })
+        return '已打开原会话'
+      })
+  }
+}

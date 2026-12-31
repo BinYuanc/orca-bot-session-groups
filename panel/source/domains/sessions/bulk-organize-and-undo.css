@@ -1,0 +1,72 @@
+.bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 7px;
+  margin: 0 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+}
+.bulk strong {
+  flex: 1;
+  font-size: 12px;
+}
+.bulk select {
+  margin-right: auto;
+  min-width: 95px;
+  max-width: 65%;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg);
+}
+.bulk button,
+.draft-warning button,
+.undo button {
+  padding: 6px 8px;
+  background: var(--selection);
+  border-radius: 6px;
+  font-size: 12px;
+}
+.bulk button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.row input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 15px;
+  height: 15px;
+  flex: none;
+  margin: 0;
+}
+.row.checked {
+  background: var(--selection);
+}
+.undo {
+  position: fixed;
+  z-index: 20;
+  bottom: 10px;
+  left: 12px;
+  right: 12px;
+  padding: 8px 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 3px 10px #0002;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.undo:empty {
+  display: none;
+}
+.undo span {
+  flex: 1;
+  font-size: 12px;
+}
+.undo button {
+  white-space: nowrap;
+  color: var(--fg);
+}

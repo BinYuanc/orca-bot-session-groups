@@ -1,0 +1,63 @@
+.group-menu-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  background: transparent;
+}
+.group-context-menu {
+  position: fixed;
+  width: min(190px, calc(100vw - 16px));
+  padding: 5px;
+  background: var(--card-base);
+  color: var(--fg);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 9px 24px color-mix(in srgb, var(--fg) 20%, transparent);
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+.context-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 9px;
+  min-height: 32px;
+  border-radius: 6px;
+  text-align: left;
+  color: var(--fg);
+  font-size: 12px;
+}
+.context-item svg {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+.context-item:hover,
+.context-item:focus-visible {
+  background: color-mix(in srgb, var(--accent) 10%, var(--card-base));
+  outline: none;
+}
+.context-separator {
+  height: 1px;
+  background: var(--line);
+  margin: 4px 3px;
+}
+.context-danger,
+.context-danger svg {
+  color: #a34a46;
+}
+.context-danger:hover,
+.context-danger:focus-visible {
+  background: color-mix(in srgb, #a34a46 9%, var(--card-base));
+}
+:root.dark .context-danger,
+:root.dark .context-danger svg {
+  color: #e5a6a1;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) .context-danger,
+  :root:not(.light) .context-danger svg {
+    color: #e5a6a1;
+  }
+}

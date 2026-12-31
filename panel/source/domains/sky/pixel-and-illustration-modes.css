@@ -1,0 +1,118 @@
+/* Dual banner style: crisp procedural pixel sky ('pixel') + seam-melted WebP art ('art') */
+.pixel-banner {
+  transition:
+    background-color 240ms ease,
+    color 200ms ease;
+}
+.pixel-bg {
+  image-rendering: auto;
+  transition:
+    opacity 240ms ease,
+    filter 240ms ease;
+}
+.pixel-sky-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -2;
+  pointer-events: none;
+  image-rendering: pixelated;
+  opacity: 0;
+  transition: opacity 240ms ease;
+}
+.pixel-banner[data-banner-style='pixel'] .pixel-sky-canvas {
+  opacity: 1;
+}
+.pixel-banner[data-banner-style='pixel'] .pixel-bg {
+  opacity: 0;
+}
+.pixel-banner[data-banner-style='art'] .pixel-bg {
+  opacity: 1;
+}
+/* Optimized art mode: remove muddy 90deg white haze, melt bottom ridge smoothly into panel var(--bg) */
+.pixel-banner[data-banner-style='art'][data-scene='sunrise'] {
+  --hero-shade: linear-gradient(
+    180deg,
+    rgba(255, 244, 234, 0.28) 0%,
+    rgba(255, 244, 234, 0.06) 46%,
+    var(--bg) 100%
+  );
+}
+.pixel-banner[data-banner-style='art'][data-scene='day'] {
+  --hero-shade: linear-gradient(
+    180deg,
+    rgba(240, 248, 255, 0.26) 0%,
+    rgba(240, 248, 255, 0.04) 46%,
+    var(--bg) 100%
+  );
+}
+.pixel-banner[data-banner-style='art'][data-scene='dusk'] {
+  --hero-shade: linear-gradient(180deg, rgba(24, 14, 42, 0.3) 0%, rgba(24, 14, 42, 0.08) 46%, var(--bg) 100%);
+}
+.pixel-banner[data-banner-style='art'][data-scene='night'] {
+  --hero-shade: linear-gradient(
+    180deg,
+    rgba(16, 18, 36, 0.32) 0%,
+    rgba(16, 18, 36, 0.08) 46%,
+    var(--bg) 100%
+  );
+}
+/* Crisp text readability on light/dark art mode without washing out the sky */
+:root.dark .pixel-banner[data-banner-style='art'][data-scene='day'],
+:root.dark .pixel-banner[data-banner-style='art'][data-scene='sunrise'] {
+  --hero-fg: #f6f8ff;
+  --hero-control: rgba(19, 22, 37, 0.66);
+  --hero-particle-a: #f1f5ff;
+  --hero-particle-b: #cfe4ff;
+  --hero-particle-c: #d9ccff;
+}
+:root.dark .pixel-banner[data-banner-style='art'][data-scene='day'] .pixel-bg,
+:root.dark .pixel-banner[data-banner-style='art'][data-scene='sunrise'] .pixel-bg {
+  filter: brightness(0.62) saturate(0.88);
+}
+:root.light .pixel-banner[data-banner-style='art'][data-scene='night'],
+:root.light .pixel-banner[data-banner-style='art'][data-scene='dusk'] {
+  --hero-fg: #fff;
+  --hero-control: rgba(20, 18, 38, 0.58);
+  --hero-particle-a: #fff5e8;
+  --hero-particle-b: #e8dfff;
+  --hero-particle-c: #cdeeff;
+}
+/* Pixel mode: clean top-only protective scrim, physical ridge matches var(--bg), gentle bottom mist for tab contrast on bright scenes */
+.pixel-banner[data-banner-style='pixel'] {
+  --hero-shade: linear-gradient(
+    180deg,
+    transparent 0%,
+    transparent 68%,
+    color-mix(in srgb, var(--bg) 72%, transparent) 100%
+  );
+}
+:root.light .pixel-banner[data-banner-style='pixel'][data-scene='day'],
+:root.light .pixel-banner[data-banner-style='pixel'][data-scene='sunrise'] {
+  --hero-shade: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.04) 36%,
+    rgba(255, 255, 255, 0.68) 72%,
+    var(--bg) 100%
+  );
+}
+.pixel-banner[data-banner-style='pixel'][data-scene='day'] .title-plain,
+.pixel-banner[data-banner-style='pixel'][data-scene='sunrise'] .title-plain {
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+.pixel-banner[data-banner-style='pixel'][data-scene='night'] .title-plain,
+.pixel-banner[data-banner-style='pixel'][data-scene='dusk'] .title-plain {
+  text-shadow: 0 1px 6px rgba(12, 10, 30, 0.55);
+}
+/* Subtle bottom seam melt in pixel mode when dark/light contrast differs */
+:root.light .pixel-banner[data-banner-style='pixel'][data-scene='night'] .tabs .tab,
+:root.light .pixel-banner[data-banner-style='pixel'][data-scene='dusk'] .tabs .tab {
+  color: #f4efff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+}
+:root.light .pixel-banner[data-banner-style='pixel'][data-scene='night'] .tabs .tab[aria-selected='true'],
+:root.light .pixel-banner[data-banner-style='pixel'][data-scene='dusk'] .tabs .tab[aria-selected='true'] {
+  color: #fff;
+}
