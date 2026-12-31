@@ -1,3 +1,33 @@
+async function savePanelPreferences() {
+  if (busy) return false;
+  lock(true);
+  try {
+    prefs = await api('saveSettings', { preferences: settingsDraft, basePreferences: settingsBase });
+    settingsDraft = { ...prefs };
+    settingsBase = { ...prefs };
+    localFold.clear();
+    draw();
+    syncFlowLines();
+    say('设置已保存', false, true);
+    return true;
+  } catch (e) {
+    say(e.message || '未能保存设置', true);
+    return false;
+  } finally {
+    lock(false);
+  }
+}
+
+function appendSettingField(page, label, control) {
+  const row = tag('div', 'setting-row'),
+    text = tag('label', '', label);
+  text.append(control);
+  text.style.display = 'contents';
+  row.append(text);
+  page.append(row);
+  return row;
+}
+
 function settingsPage() {
   const page = tag('section', 'settings-page');
   list.append(page);
@@ -13,14 +43,21 @@ function settingsPage() {
             draw();
           });
         } else {
+          const leavingFlow = settingsMode === 'flow';
           guardedExit(
             () => {
+              if (leavingFlow) {
+                settingsDraft = { ...prefs };
+                settingsBase = { ...prefs };
+              }
               settingsMode = settingsMode === 'petWorkshop' ? 'avatar' : 'main';
               dataText = '';
               importPreview = null;
               draw();
             },
-            settingsMode === 'import' && !!dataText.trim(),
+            leavingFlow
+              ? isSettingsDirty() || flowDraftDirty()
+              : settingsMode === 'import' && !!dataText.trim(),
           );
         }
       },
@@ -39,9 +76,11 @@ function settingsPage() {
               ? '机器人形象'
               : settingsMode === 'petWorkshop'
                 ? '宠物工坊'
-                : settingsMode === 'bridge'
-                  ? '主聊天操控'
-                  : '设置',
+                : settingsMode === 'flow'
+                  ? '运行流光'
+                  : settingsMode === 'bridge'
+                    ? '主聊天操控'
+                    : '设置',
     ),
   );
   page.append(head);
@@ -56,6 +95,10 @@ function settingsPage() {
   }
   if (settingsMode === 'petWorkshop') {
     drawPetWorkshop(page);
+    return;
+  }
+  if (settingsMode === 'flow') {
+    drawFlowSettings(page, head);
     return;
   }
   if (settingsMode === 'avatar') {
@@ -178,36 +221,10 @@ function settingsPage() {
     return;
   }
   if (settingsMode === 'main') {
-    const save = btn(
-      '保存设置',
-      async () => {
-        if (busy) return;
-        lock(true);
-        try {
-          prefs = await api('saveSettings', { preferences: settingsDraft, basePreferences: settingsBase });
-          settingsDraft = { ...prefs };
-          settingsBase = { ...prefs };
-          localFold.clear();
-          draw();
-          say('设置已保存', false, true);
-        } catch (e) {
-          say(e.message || '未能保存设置', true);
-        } finally {
-          lock(false);
-        }
-      },
-      'primary',
-    );
+    const save = btn('保存设置', savePanelPreferences, 'primary');
     head.append(save);
     const section = (n) => page.append(tag('h3', '', n));
-    const field = (label, control) => {
-      const r = tag('div', 'setting-row'),
-        text = tag('label', '', label);
-      text.append(control);
-      text.style.display = 'contents';
-      r.append(text);
-      page.append(r);
-    };
+    const field = (label, control) => appendSettingField(page, label, control);
     const check = (key, label) => {
       const c = tag('input');
       c.type = 'checkbox';
@@ -234,12 +251,24 @@ function settingsPage() {
         (v) => setBannerStyle(v),
       ),
     );
-    const flowChk = tag('input');
-    flowChk.type = 'checkbox';
-    flowChk.setAttribute('aria-label', '运行中连线光流');
-    flowChk.checked = flowLines;
-    flowChk.onchange = () => setFlowLines(flowChk.checked);
-    field('运行中连线光流', flowChk);
+    const flowEntry = btn(
+      '',
+      () =>
+        guardedExit(() => {
+          settingsMode = 'flow';
+          settingsDraft = { ...prefs };
+          settingsBase = { ...prefs };
+          draw();
+        }),
+      'action flow-settings-entry',
+      '运行流光',
+    );
+    flowEntry.append(
+      tag('span', '', '运行流光'),
+      tag('span', 'flow-settings-entry-state', flowPreference().enabled ? '开启' : '关闭'),
+      icon('right'),
+    );
+    page.append(flowEntry);
     const scenePreview = tag('div', 'pixel-banner scene-preview'),
       sceneArt = tag('div', 'pixel-bg'),
       sceneCanvas = tag('canvas', 'pixel-sky-canvas'),
@@ -511,7 +540,11 @@ function settingsPage() {
             '',
             entry.bot + ' · ' + entry.kind + ' · ' + (settingLabels[entry.label] || entry.label),
           ),
-          tag('div', 'before-after', detailValue(entry.before) + ' → ' + detailValue(entry.after)),
+          tag(
+            'div',
+            'before-after',
+            detailValue(entry.before, entry.label) + ' → ' + detailValue(entry.after, entry.label),
+          ),
         );
         u.append(li);
       }

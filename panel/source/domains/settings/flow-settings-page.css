@@ -1,0 +1,90 @@
+.settings-page button.flow-settings-entry {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 9px 8px;
+  margin: 4px 0;
+  color: var(--fg);
+  text-align: left;
+}
+.flow-settings-entry-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.flow-settings-entry svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.flow-settings .setting-row[hidden] {
+  display: none;
+}
+.flow-settings-speed-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: min(72%, 238px);
+  min-width: 0;
+}
+.flow-settings-range {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.flow-settings-speed {
+  min-width: 62px;
+  text-align: right;
+  color: var(--fg);
+  white-space: nowrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.flow-settings-color-code {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-family: Consolas, monospace;
+}
+.flow-settings-preview {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  margin-top: 14px;
+  background: var(--card-base);
+}
+.flow-settings-preview > strong {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.flow-settings-example {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: var(--bg);
+}
+.flow-settings-example .flow-preview-branch {
+  flex: none;
+}
+.flow-settings-example-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.flow-settings-preview-status {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}

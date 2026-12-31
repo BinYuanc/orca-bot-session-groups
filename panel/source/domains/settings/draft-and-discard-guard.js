@@ -5,7 +5,9 @@ function isSettingsDirty() {
     Object.keys(settingsBase).some((k) =>
       k === 'avatar'
         ? JSON.stringify(settingsBase[k]) !== JSON.stringify(settingsDraft[k])
-        : settingsBase[k] !== settingsDraft[k],
+        : k === 'flow' && settingsBase[k] != null && settingsDraft[k] != null
+          ? !equalFlowPreferences(flowPreference(settingsBase[k]), flowPreference(settingsDraft[k]))
+          : settingsBase[k] !== settingsDraft[k],
     )
   );
 }
@@ -47,10 +49,13 @@ const settingLabels = {
   theme: '主题',
   scene: '天空场景',
   avatar: '机器人形象',
+  flow: '运行流光',
 };
-const detailValue = (v) =>
-  typeof v === 'boolean'
-    ? v
-      ? '开启'
-      : '关闭'
-    : ({ compact: '紧凑', comfortable: '舒适', recent: '最近活动', manual: '手动' }[v] ?? String(v));
+const detailValue = (v, key) =>
+  key === 'flow'
+    ? describeFlowPreference(v)
+    : typeof v === 'boolean'
+      ? v
+        ? '开启'
+        : '关闭'
+      : ({ compact: '紧凑', comfortable: '舒适', recent: '最近活动', manual: '手动' }[v] ?? String(v));

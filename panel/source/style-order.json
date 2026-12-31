@@ -7,6 +7,7 @@
   "domains/navigation/status-messages-and-toolbar-menu.css",
   "domains/sessions/hidden-sessions-and-row-density.css",
   "domains/settings/settings-form-and-config-preview.css",
+  "domains/settings/flow-settings-page.css",
   "domains/app/narrow-layout-and-white-surface.css",
   "domains/navigation/sticky-home-and-secondary-layout.css",
   "domains/sessions/bulk-organize-and-undo.css",

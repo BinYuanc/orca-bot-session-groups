@@ -298,3 +298,67 @@ test('10k-chat indexed operations preserve exact permutation, ordered batch muta
   assert.deepEqual(applied.hidden,next.hidden);assert.deepEqual(applied.icons,next.icons)
   t.diagnostic(JSON.stringify({reorderMs:+reorderMs.toFixed(1),hideMs:+hideMs.toFixed(1),importMs:+importMs.toFixed(1),detailCount:preview.detailCount,jsonChars:text.length}))
 })
+
+test('flow settings migrate only on explicit save; normalize exact colors and persist across restart',async()=>{
+  const {f,a}=await fresh(),initial=await a.settings()
+  assert.equal(initial.flow,null)
+  const old={...initial} as any;delete old.flow
+  await f.storage.set('local.groups.v2',{rev:0,prefs:old,states:[],slots:[]})
+  const raw=structuredClone(f.raw)
+  assert.equal((await a.settings()).flow,null);assert.deepEqual(f.raw,raw)
+  const flow={enabled:true,durationMs:2000,colorMode:'session',color:'#aBc123'}
+  const chosen=await a.saveSettings({basePreferences:old,preferences:{...old,flow}})
+  assert.deepEqual(chosen.flow,{...flow,color:'#ABC123'})
+  const b=makeApi(f.storage,f.run);await b.bots()
+  assert.deepEqual((await b.settings()).flow,chosen.flow)
+  const normalizedBefore=structuredClone(f.raw)
+  await b.saveSettings({basePreferences:chosen,preferences:{...chosen,flow:{color:'#abc123',colorMode:'session',durationMs:2000,enabled:true}}})
+  assert.deepEqual(f.raw,normalizedBefore)
+  for(const colorMode of ['group','session','custom']){
+    const base=await b.settings();const next=await b.saveSettings({basePreferences:base,preferences:{...base,flow:{enabled:false,durationMs:8000,colorMode,color:'#00ff00'}}})
+    assert.deepEqual(next.flow,{enabled:false,durationMs:8000,colorMode,color:'#00FF00'})
+  }
+})
+
+test('flow validation rejects malformed values without writes and preserves old API, backups and MCP',async()=>{
+  const {f,a}=await fresh(),initial=await a.settings()
+  const flow={enabled:true,durationMs:4500,colorMode:'group',color:'#123456'}
+  const chosen=await a.saveSettings({basePreferences:initial,preferences:{...initial,flow}})
+  const raw=structuredClone(f.raw),backup=await a.exportConfig()
+  for(const invalid of [undefined,{},[],{...flow,enabled:1},{...flow,durationMs:1999},{...flow,durationMs:8001},{...flow,durationMs:2000.5},{...flow,durationMs:'4500'},{...flow,colorMode:'random'},{...flow,color:'#fff'},{...flow,color:'auto'},{...flow,color:'#12345678'},{...flow,extra:true}]){
+    await assert.rejects(a.saveSettings({basePreferences:chosen,preferences:{...chosen,flow:invalid}}))
+    if(invalid!==undefined)await assert.rejects(a.previewImport({text:JSON.stringify({...backup,preferences:{...backup.preferences,flow:invalid}})}))
+    assert.deepEqual(f.raw,raw)
+  }
+  const old={...chosen} as any;delete old.flow
+  const merged=await a.saveSettings({basePreferences:old,preferences:{...old,showCount:false}})
+  assert.deepEqual(merged.flow,flow)
+  const legacy=await a.exportConfig();delete (legacy.preferences as any).flow
+  const legacyPreview=await a.previewImport({text:JSON.stringify(legacy)})
+  assert.ok(!legacyPreview.details.some(d=>d.label==='flow'))
+  await a.applyImport({token:legacyPreview.token});assert.deepEqual((await a.settings()).flow,flow)
+  const snap=await a.bridgeSnapshot({bot:'A'});const committed=await a.bridgeApply({bot:'A',revision:snap.revision,operations:[{op:'appearance',patch:{title:'Agent'}}]})
+  assert.deepEqual((await a.settings()).flow,flow)
+  await a.bridgeUndo({receipt:committed.receipt,expectedRevision:committed.revision})
+  assert.deepEqual((await a.settings()).flow,flow)
+})
+
+test('flow remains atomic under concurrent edits and full backup round trip',async()=>{
+  const {f,a}=await fresh(),initial=await a.settings(),baseFlow={enabled:true,durationMs:4500,colorMode:'group',color:'#123456'}
+  const chosen=await a.saveSettings({basePreferences:initial,preferences:{...initial,flow:baseFlow}})
+  const [changed,merged]=await Promise.all([
+    a.saveSettings({basePreferences:chosen,preferences:{...chosen,flow:{...baseFlow,durationMs:5500,colorMode:'session'}}}),
+    a.saveSettings({basePreferences:chosen,preferences:{...chosen,theme:'dark'}})
+  ])
+  assert.deepEqual(merged.flow,changed.flow);assert.equal(merged.theme,'dark')
+  const before=structuredClone(f.raw)
+  await assert.rejects(a.saveSettings({basePreferences:chosen,preferences:{...chosen,flow:{...baseFlow,colorMode:'custom'}}}))
+  assert.deepEqual(f.raw,before)
+  const backup=await a.exportConfig(),altered=structuredClone(backup)
+  altered.preferences.flow={...baseFlow,colorMode:'custom',color:'#abcdef'}
+  const preview=await a.previewImport({text:JSON.stringify(altered)})
+  assert.ok(preview.details.some(d=>d.label==='flow'&&d.before.durationMs===5500&&d.after.color==='#ABCDEF'))
+  await a.applyImport({token:preview.token})
+  assert.deepEqual((await a.settings()).flow,{...baseFlow,colorMode:'custom',color:'#ABCDEF'})
+  const cold=makeApi(f.storage,f.run);assert.deepEqual((await cold.settings()).flow,(await a.settings()).flow)
+})

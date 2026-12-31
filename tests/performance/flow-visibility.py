@@ -27,6 +27,8 @@ required = {
 assert required.issubset(order), "Flow and virtualization CSS must be in the build manifest"
 css = "\n".join((p / f).read_text(encoding="utf8") for f in order)
 setup="""const $=id=>document.getElementById(id),list=$('list'),tag=(t,c='',x='')=>{let n=document.createElement(t);n.className=c;n.textContent=x;return n};
+let prefs={flow:null},legacyReads=0,legacyWrites=0;
+Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem(k){if(k==='orca-flow-lines')legacyReads++;return 'false'},setItem(){legacyWrites++}}});
 let current='bot',view={state:{hidden:[]}},statusSnap=null,pendingBot=null,settingsMode='',hiddenMode=false,jumpMode=false,reminderMode=false,aboutMode=false,bentoMode=false,sortDrag=null,groupMenu=null,drag=null,choice=null;
 let forcedHidden=false,probeDepth=0,geometryReads=0,flowRAF=0,flowIntervals=0,flowTimers=0,actualObserved=new Set(),observed=0,unobserved=0,disconnects=0;
 Object.defineProperty(document,'hidden',{configurable:true,get:()=>forcedHidden});
@@ -69,7 +71,11 @@ window.mode=on=>{settingsMode=on?'settings':'';document.documentElement.dataset.
 window.hideForTest=on=>{forcedHidden=on;document.dispatchEvent(new Event('visibilitychange'))};
 window.stopOne=()=>{const row=[...flowGlints.keys()][0]||[...flowRunningRows][0],id=row.dataset.chat;statusSnap={at:Date.now(),bots:[{bot:current,name:'Synthetic bot',chats:statusSnap.bots[0].chats.map(c=>c.id===id?{...c,state:'done'}:c)}]};stampStatus(row.querySelector('.open'),current,id);syncFlowLines();return id};
 window.expire=()=>{statusSnap={...statusSnap,at:Date.now()-89820};syncFlowLines()};
-window.virtualScroll=()=>{list.scrollTop=14000;syncVirtualSessionWindows();};"""
+window.virtualScroll=()=>{list.scrollTop=14000;syncVirtualSessionWindows();};
+window.setFlowPref=(value)=>{prefs={...prefs,flow:value};syncFlowLines()};
+window.flowPrefs=()=>({resolved:flowPreference(),legacy:flowPreference(null),reads:legacyReads,writes:legacyWrites});
+window.flowColors=()=>[...list.querySelectorAll('.row[data-flow-running=true]')].map(row=>({chat:row.dataset.chat,group:row.parentElement.dataset.group,source:getComputedStyle(row).getPropertyValue('--flow-source').trim(),head:getComputedStyle(row).getPropertyValue('--flow-jade-head').trim(),duration:row.querySelector('.flow-glint')?getComputedStyle(row.querySelector('.flow-glint')).animationDuration:null,hue:getComputedStyle(row).getPropertyValue('--flow-session-hue').trim(),status:getComputedStyle(row.querySelector('.status-dot')).color}));
+window.previewFlow=(value)=>{let branch=document.querySelector('.flow-preview-branch');if(!branch){branch=tag('div','flow-preview-branch');branch.style.setProperty('--group-color','var(--folder-0)');branch.append(createFlowRibbon());document.body.append(branch)}applyFlowAppearance(branch,value,'preview-bot','preview-chat');const ribbon=branch.querySelector('.flow-glint');return {duration:getComputedStyle(ribbon).animationDuration,display:getComputedStyle(ribbon).display,color:getComputedStyle(ribbon.querySelector('.flow-ribbon-head')).stroke,source:getComputedStyle(branch).getPropertyValue('--flow-source').trim(),animations:branch.getAnimations({subtree:true}).length}};"""
 with sync_playwright() as pw:
  browser=pw.chromium.launch(channel='chrome',headless=True)
  page=browser.new_page(viewport={'width':390,'height':760},color_scheme='light',reduced_motion='no-preference')
@@ -78,6 +84,11 @@ with sync_playwright() as pw:
  page.evaluate("document.documentElement.className='light';document.documentElement.dataset.windowActive='true';document.documentElement.dataset.secondary='false';document.documentElement.dataset.bento='false';document.documentElement.dataset.navigating='false'")
  page.add_script_tag(content=setup+'\n'+'\n'.join((d/s).read_text(encoding='utf8') for s in scripts)+'\n'+fixture)
  checks={}
+ migration=page.evaluate('flowPrefs()')
+ assert migration['resolved']=={'enabled':False,'durationMs':4200,'colorMode':'group','color':'#20814F'} and migration['reads']==1 and migration['writes']==0,migration
+ config={'enabled':True,'durationMs':4200,'colorMode':'group','color':'#20814F'}
+ page.evaluate('setFlowPref',config)
+ checks['legacy-migration']=migration
  def info():return page.evaluate('info()')
  def ready():page.wait_for_function("info().glints>0")
  for n,v in [(3,False),(30,False),(1000,True)]:
@@ -116,12 +127,63 @@ with sync_playwright() as pw:
  page.wait_for_function("!info().observer && !info().glints && info().running>0")
  assert info()['workingStatus']>0
  page.emulate_media(reduced_motion='no-preference');ready()
- page.evaluate('setFlowLines(false)')
+ page.evaluate('setFlowPref',{**config,'enabled':False})
  assert info()['workingStatus']>0 and not info()['glints'] and not info()['running'] and not info()['observer']
- page.evaluate('setFlowLines(true)');ready()
+ page.evaluate('setFlowPref',config);ready()
  page.evaluate('expire()')
  page.wait_for_function("!info().observer && !info().glints && !info().running && !info().expiry")
  checks['lifecycle']='exit/hidden/reduced/off/status-expiry all stopped; status remains'
+ # All modes and speed use the actual flow renderer and existing group theme tokens.
+ page.evaluate('setFlowPref',config)
+ page.evaluate('setupRows(12,false,false)');ready()
+ group=page.evaluate('flowColors()')
+ assert group[0]['source']==group[1]['source'] and group[0]['source']!=group[4]['source'],group
+ # Existing uncolored/ungrouped rows use a neutral, not the saturated arbitrary palette.
+ page.evaluate("""()=>{const g=list.querySelector('section.g');g.dataset.color='none';g.dataset.group='';syncFlowLines()}""")
+ neutral=page.evaluate('flowColors()')
+ assert neutral[0]['source']!=group[0]['source'],neutral
+ page.evaluate('setFlowPref',{**config,'colorMode':'session','durationMs':2000})
+ session=page.evaluate('flowColors()')
+ assert session[0]['hue']!=session[1]['hue'] and session[0]['head']!=session[1]['head'],session
+ assert all(x['duration'] in (None,'2s') for x in session)
+ assert page.evaluate("flowSessionHue('one','same')!==flowSessionHue('two','same')")
+ page.evaluate('window.keepFlowNode=list.querySelector("svg.flow-glint")')
+ page.evaluate('setFlowPref',{**config,'colorMode':'custom','color':'#aabbcc','durationMs':8000})
+ custom=page.evaluate('flowColors()')
+ assert custom[0]['head']==custom[1]['head'] and custom[0]['head']!=session[0]['head'],custom
+ assert custom[0]['status']==session[0]['status'],custom
+ assert all(x['duration'] in (None,'8s') for x in custom) and page.evaluate('keepFlowNode===list.querySelector("svg.flow-glint")')
+ assert page.evaluate('flowPrefs()')['resolved']['color']=='#AABBCC'
+ assert page.evaluate('flowPrefs()')['reads']==1 and page.evaluate('flowPrefs()')['writes']==0
+ # Extreme custom colors keep their original source/core and gain a visible edge only on matching themes.
+ def contrast_receipt(theme,color):
+  page.evaluate("x=>document.documentElement.className=x",theme)
+  page.evaluate('setFlowPref',{**config,'colorMode':'custom','color':color})
+  return page.evaluate("""()=>{const row=list.querySelector('.row[data-flow-running=true]'),ribbon=row.querySelector('.flow-glint'),style=getComputedStyle(row),head=getComputedStyle(ribbon.querySelector('.flow-ribbon-head')),halo=getComputedStyle(ribbon.querySelector('.flow-ribbon-halo'));const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3)};const lum=color=>rgb(color).map(x=>{x/=255;return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4}).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);const a=lum(head.stroke),b=lum(style.getPropertyValue('--bg'));return {source:style.getPropertyValue('--flow-source').trim(),head:head.stroke,halo:halo.stroke,haloOpacity:halo.opacity,headContrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}}""")
+ extreme_light=contrast_receipt('light','#FFFFFF')
+ extreme_dark=contrast_receipt('dark','#000000')
+ for case,color in [(extreme_light,'#FFFFFF'),(extreme_dark,'#000000')]:
+  assert case['source']==color and float(case['haloOpacity'])>=0.5 and case['headContrast']>2.5,case
+ normal=contrast_receipt('light','#AABBCC')
+ assert float(normal['haloOpacity'])==0.14 and page.evaluate('flowColors()')[0]['head']==custom[0]['head'],normal
+ checks['extreme-custom-contrast']={'light':extreme_light,'dark':extreme_dark,'normal':normal}
+ # Preview remains on the same asset/clock during settings; switch colors and pause conditions in place.
+ page.evaluate('mode(true)')
+ previews=[page.evaluate('previewFlow',{**config,'colorMode':mode,'color':'#D56636'}) for mode in ('group','session','custom')]
+ assert len({x['color'] for x in previews})==3 and all(x['display']=='block' and x['animations']==1 for x in previews),previews
+ disabled=page.evaluate('previewFlow',{**config,'enabled':False})
+ assert disabled['display']=='none' and disabled['animations']==0,disabled
+ page.evaluate('previewFlow',config)
+ page.emulate_media(reduced_motion='reduce')
+ page.wait_for_function("getComputedStyle(document.querySelector('.flow-preview-branch .flow-glint')).display==='none'")
+ page.emulate_media(reduced_motion='no-preference')
+ page.wait_for_function("getComputedStyle(document.querySelector('.flow-preview-branch .flow-glint')).display==='block'")
+ page.evaluate("document.documentElement.dataset.windowActive='false'")
+ assert page.evaluate("getComputedStyle(document.querySelector('.flow-preview-branch .flow-glint')).display")== 'none'
+ page.evaluate("document.querySelector('.flow-preview-branch').remove();document.documentElement.dataset.windowActive='true'")
+ page.evaluate('mode(false)')
+ checks['flow-preferences']={'group':group[:5],'neutral':neutral[0],'session':session[:2],'custom':custom[:2],'preview':previews,'legacyWrites':page.evaluate('flowPrefs()')['writes']}
+ page.evaluate('setFlowPref',config)
  # Actual list CSS in mixed-status screenshot, deterministic mid-flow phase (QA capture only).
  page.evaluate('setupRows(9,false,true)');ready()
  for theme,scene in [('light','day'),('dark','night')]:

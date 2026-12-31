@@ -69,6 +69,7 @@
   "domains/mcp/visible-panel-polling.js",
   "domains/pet/pet-workshop-preview.js",
   "domains/pet/pet-workshop-page.js",
+  "domains/settings/flow-settings-page.js",
   "domains/settings/preferences-and-backup-pages.js",
   "domains/app/route-pages-and-render-session-tree.js",
   "domains/groups/running-session-flow-lines.js",

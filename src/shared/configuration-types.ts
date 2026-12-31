@@ -1,4 +1,10 @@
 export type Obj = Record<string, any>
+export type FlowPreference = {
+  enabled: boolean
+  durationMs: number
+  colorMode: 'group' | 'session' | 'custom'
+  color: string
+}
 export const defaults = {
   showTime: true,
   showCount: true,
@@ -10,6 +16,7 @@ export const defaults = {
   theme: 'system',
   scene: 'auto',
   selectedPetId: 'classic',
+  flow: null as FlowPreference | null,
   avatar: { default: '', busy: '', waiting: '', sleep: '' }
 }
 export type Prefs = typeof defaults

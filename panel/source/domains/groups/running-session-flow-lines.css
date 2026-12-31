@@ -1,13 +1,47 @@
-/* A small green ribbon runs along the working row's curved elbow only. */
+/* A local curved ribbon, colored by one effective preference without changing the status glyph. */
 :root {
-  --flow-jade: #20814f;
-  --flow-jade-tail: #31a567;
-  --flow-jade-head: #199451;
+  --flow-neutral: #527b68;
+  --flow-ink: #26372d;
+  --flow-session-saturation: 46%;
+  --flow-session-lightness: 42%;
+  --flow-duration: 4200ms;
+  --flow-custom: #20814f;
 }
 :root.dark {
-  --flow-jade: #54b782;
-  --flow-jade-tail: #53bc7f;
-  --flow-jade-head: #8ce5a9;
+  --flow-neutral: #82b39b;
+  --flow-ink: #e0f0e5;
+  --flow-session-saturation: 55%;
+  --flow-session-lightness: 68%;
+}
+#list section.g > .row[data-flow-running='true'],
+.flow-preview-branch {
+  --flow-source: var(--group-color, var(--flow-neutral));
+  --flow-jade: color-mix(in srgb, var(--flow-source) 86%, var(--flow-ink));
+  --flow-jade-tail: color-mix(in srgb, var(--flow-source) 88%, var(--flow-ink));
+  --flow-jade-head: color-mix(in srgb, var(--flow-source) 66%, var(--flow-ink));
+}
+:root[data-flow-color-mode='group'] #list section.g:is([data-color='none'], [data-group=''], :not([data-color]))
+  > .row[data-flow-running='true'] {
+  --flow-source: var(--flow-neutral);
+}
+:root[data-flow-color-mode='session'] #list section.g > .row[data-flow-running='true'],
+.flow-preview-branch[data-flow-color-mode='session'] {
+  --flow-source: hsl(var(--flow-session-hue, 145) var(--flow-session-saturation) var(--flow-session-lightness));
+}
+:root[data-flow-color-mode='custom'] #list section.g > .row[data-flow-running='true'],
+.flow-preview-branch[data-flow-color-mode='custom'] {
+  --flow-source: var(--flow-custom);
+}
+/* The entered color remains the ribbon core. Near white on light and near
+   black on dark get only a contrasting edge, endpoint and brighter head. */
+:root:not(.dark)[data-flow-color-mode='custom'][data-flow-custom-contrast='light'] #list section.g > .row[data-flow-running='true'],
+:root:not(.dark) .flow-preview-branch[data-flow-color-mode='custom'][data-flow-custom-contrast='light'],
+:root.dark[data-flow-color-mode='custom'][data-flow-custom-contrast='dark'] #list section.g > .row[data-flow-running='true'],
+:root.dark .flow-preview-branch[data-flow-color-mode='custom'][data-flow-custom-contrast='dark'] {
+  --flow-jade: color-mix(in srgb, var(--flow-source) 54%, var(--flow-ink));
+  --flow-jade-head: color-mix(in srgb, var(--flow-source) 46%, var(--flow-ink));
+  --flow-halo: color-mix(in srgb, var(--flow-source) 48%, var(--flow-ink));
+  --flow-halo-opacity: 0.6;
 }
 
 /* Existing group trunk stays quiet. A fine green connection and terminal dot
@@ -42,8 +76,61 @@
   height: 19px;
   overflow: visible;
   opacity: 0;
-  animation: jade-branch-glint 4.2s linear infinite;
+  animation: jade-branch-glint var(--flow-duration) linear infinite;
   animation-delay: var(--flow-delay, 0s);
+}
+
+/* A settings preview is independent of the secondary-page tree guard but obeys
+   its own enable preference, document visibility and reduced-motion rules. */
+.flow-preview-branch {
+  position: relative;
+  display: inline-block;
+  width: 32px;
+  height: 38px;
+  flex: 0 0 32px;
+}
+.flow-preview-branch::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  width: 20px;
+  height: 28px;
+  border-left: 1px solid color-mix(in srgb, var(--flow-jade) 55%, var(--tree));
+  border-bottom: 1px solid var(--flow-jade);
+  border-bottom-left-radius: 10px;
+}
+.flow-preview-branch::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 22px;
+  top: 28px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--flow-jade);
+}
+:root[data-window-active='true']
+  .flow-preview-branch[data-flow-enabled='true']:not([data-flow-preview-enabled='false']) > .flow-glint {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 30px;
+  height: 38px;
+  pointer-events: none;
+  overflow: visible;
+  animation: jade-branch-glint var(--flow-duration) linear infinite;
+  opacity: 0;
+}
+.flow-preview-branch[data-flow-enabled='false']::before,
+.flow-preview-branch[data-flow-preview-enabled='false']::before {
+  border-color: var(--tree);
+}
+.flow-preview-branch[data-flow-enabled='false']::after,
+.flow-preview-branch[data-flow-preview-enabled='false']::after {
+  background: var(--muted);
 }
 
 /* Four short local strokes share ONE registered position animation. The 2px
@@ -59,11 +146,11 @@
   stop-color: var(--flow-jade-tail);
 }
 .flow-ribbon-halo {
-  stroke: var(--flow-jade-tail);
+  stroke: var(--flow-halo, var(--flow-jade-tail));
   stroke-width: 4px !important;
   stroke-dasharray: 58 142;
   stroke-dashoffset: var(--jade-flow-position);
-  opacity: 0.14;
+  opacity: var(--flow-halo-opacity, 0.14);
 }
 .flow-ribbon-tail {
   stroke-dasharray: 58 142;

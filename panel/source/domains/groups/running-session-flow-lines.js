@@ -1,10 +1,54 @@
-let flowLines = (() => {
+// Legacy opt-out is read once only when the persisted preference is absent.
+const legacyFlowEnabled = (() => {
   try {
     return localStorage.getItem('orca-flow-lines') !== 'false';
   } catch {
     return true;
   }
 })();
+function flowPreference(value = prefs.flow) {
+  const fallback = { enabled: legacyFlowEnabled, durationMs: 4200, colorMode: 'group', color: '#20814F' };
+  if (!value || typeof value !== 'object') return fallback;
+  return {
+    enabled: typeof value.enabled === 'boolean' ? value.enabled : fallback.enabled,
+    durationMs:
+      Number.isInteger(value.durationMs) && value.durationMs >= 2000 && value.durationMs <= 8000
+        ? value.durationMs
+        : fallback.durationMs,
+    colorMode: ['group', 'session', 'custom'].includes(value.colorMode) ? value.colorMode : fallback.colorMode,
+    color: typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)
+      ? value.color.toUpperCase()
+      : fallback.color,
+  };
+}
+function flowSessionHue(bot, chat) {
+  let hash = 2166136261;
+  for (const ch of JSON.stringify([bot, chat])) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+  return (hash >>> 0) % 360;
+}
+function flowStyle(element, name, value) {
+  if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
+}
+function flowData(element, name, value) {
+  if (element.dataset[name] !== value) element.dataset[name] = value;
+}
+// Same CSS tokens for the real tree and a settings preview. No storage or DOM geometry.
+function applyFlowAppearance(element, preference = flowPreference(), bot = '', chat = '') {
+  const next = flowPreference(preference);
+  flowData(element, 'flowEnabled', String(next.enabled));
+  flowData(element, 'flowColorMode', next.colorMode);
+  flowStyle(element, '--flow-duration', next.durationMs + 'ms');
+  flowStyle(element, '--flow-custom', next.color);
+  if (next.colorMode === 'custom') {
+    const rgb = next.color.slice(1).match(/../g).map((hex) => parseInt(hex, 16));
+    // Only near-white/light and near-black/dark need a visible contrasting edge.
+    const contrast = Math.min(...rgb) >= 230 ? 'light' : Math.max(...rgb) <= 35 ? 'dark' : '';
+    flowData(element, 'flowCustomContrast', contrast);
+  } else if (element.dataset.flowCustomContrast !== undefined) delete element.dataset.flowCustomContrast;
+  if (next.colorMode === 'session' && bot && chat)
+    flowStyle(element, '--flow-session-hue', String(flowSessionHue(bot, chat)));
+  return next;
+}
 const flowMotionLimit = 8;
 const flowRunningRows = new Set(),
   flowVisibleRows = new Set(),
@@ -18,7 +62,7 @@ let flowTreeEnabled = false,
 
 function flowTreeActive() {
   return (
-    flowLines &&
+    flowPreference().enabled &&
     !!view &&
     !document.hidden &&
     !pendingBot &&
@@ -54,18 +98,12 @@ function stopFlowExpiry() {
 function resetFlowTree() {
   stopFlowObserver();
   stopFlowExpiry();
-  for (const row of flowRunningRows) delete row.dataset.flowRunning;
+  for (const row of flowRunningRows) {
+    delete row.dataset.flowRunning;
+    row.style.removeProperty('--flow-session-hue');
+  }
   flowRunningRows.clear();
   flowRowOrder = [];
-}
-
-function setFlowLines(on) {
-  flowLines = !!on;
-  document.documentElement.dataset.flow = String(flowLines);
-  try {
-    localStorage.setItem('orca-flow-lines', String(flowLines));
-  } catch {}
-  syncFlowLines();
 }
 
 // A fixed, small elbow follows this row's existing tree branch; no screen-space geometry.
@@ -181,7 +219,8 @@ function scheduleFlowExpiry() {
 
 function syncFlowLines() {
   const root = document.documentElement;
-  if (root.dataset.flow !== String(flowLines)) root.dataset.flow = String(flowLines);
+  const preference = applyFlowAppearance(root);
+  flowData(root, 'flow', String(preference.enabled));
   flowTreeEnabled = flowTreeActive();
   flowMotionEnabled = flowMotionActive();
   if (!list || !flowTreeEnabled) {
@@ -202,10 +241,13 @@ function syncFlowLines() {
       dot?.remove();
       flowGlints.delete(row);
       delete row.dataset.flowRunning;
+      row.style.removeProperty('--flow-session-hue');
       flowRunningRows.delete(row);
     }
   }
   for (const row of order) {
+    if (preference.colorMode === 'session')
+      flowStyle(row, '--flow-session-hue', String(flowSessionHue(current, row.dataset.chat)));
     if (flowRunningRows.has(row)) continue;
     flowRunningRows.add(row);
     row.dataset.flowRunning = 'true';

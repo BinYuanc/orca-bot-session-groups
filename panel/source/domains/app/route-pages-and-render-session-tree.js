@@ -1,5 +1,5 @@
 function renderPanel() {
-  document.documentElement.dataset.flow = String(flowLines);
+  document.documentElement.dataset.flow = String(flowPreference().enabled);
   document.documentElement.dataset.density = prefs.density;
   document.documentElement.dataset.settings = String(!!settingsMode);
   document.documentElement.dataset.secondary = String(

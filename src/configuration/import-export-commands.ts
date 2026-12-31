@@ -58,6 +58,7 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
     if (!Object.prototype.hasOwnProperty.call(x.preferences, 'scene')) p.scene = r.prefs.scene
     if (!Object.prototype.hasOwnProperty.call(x.preferences, 'avatar')) p.avatar = r.prefs.avatar
     if (!Object.hasOwn(x.preferences, 'selectedPetId')) p.selectedPetId = r.prefs.selectedPetId
+    if (!Object.hasOwn(x.preferences, 'flow')) p.flow = r.prefs.flow
     const slots = x.slots === undefined ? r.slots : validSlots(x.slots)
     let groups = 0,
       links = 0,

@@ -695,6 +695,96 @@ svg {
 :root[data-settings='true'] .tabs {
   display: none;
 }
+.settings-page button.flow-settings-entry {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 9px 8px;
+  margin: 4px 0;
+  color: var(--fg);
+  text-align: left;
+}
+.flow-settings-entry-state {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 11px;
+}
+.flow-settings-entry svg {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+.flow-settings .setting-row[hidden] {
+  display: none;
+}
+.flow-settings-speed-control {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: min(72%, 238px);
+  min-width: 0;
+}
+.flow-settings-range {
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.flow-settings-speed {
+  min-width: 62px;
+  text-align: right;
+  color: var(--fg);
+  white-space: nowrap;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.flow-settings-color-code {
+  color: var(--muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  font-family: Consolas, monospace;
+}
+.flow-settings-preview {
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  padding: 10px;
+  margin-top: 14px;
+  background: var(--card-base);
+}
+.flow-settings-preview > strong {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+.flow-settings-example {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 7px;
+  border-radius: 6px;
+  padding: 2px 6px;
+  background: var(--bg);
+}
+.flow-settings-example .flow-preview-branch {
+  flex: none;
+}
+.flow-settings-example-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.flow-settings-preview-status {
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+}
 @media (max-width: 300px) {
   .shell {
     padding: 11px 8px 14px;
@@ -4970,16 +5060,50 @@ section.g:hover .row::after {
 #jump {
   display: none !important;
 }
-/* A small green ribbon runs along the working row's curved elbow only. */
+/* A local curved ribbon, colored by one effective preference without changing the status glyph. */
 :root {
-  --flow-jade: #20814f;
-  --flow-jade-tail: #31a567;
-  --flow-jade-head: #199451;
+  --flow-neutral: #527b68;
+  --flow-ink: #26372d;
+  --flow-session-saturation: 46%;
+  --flow-session-lightness: 42%;
+  --flow-duration: 4200ms;
+  --flow-custom: #20814f;
 }
 :root.dark {
-  --flow-jade: #54b782;
-  --flow-jade-tail: #53bc7f;
-  --flow-jade-head: #8ce5a9;
+  --flow-neutral: #82b39b;
+  --flow-ink: #e0f0e5;
+  --flow-session-saturation: 55%;
+  --flow-session-lightness: 68%;
+}
+#list section.g > .row[data-flow-running='true'],
+.flow-preview-branch {
+  --flow-source: var(--group-color, var(--flow-neutral));
+  --flow-jade: color-mix(in srgb, var(--flow-source) 86%, var(--flow-ink));
+  --flow-jade-tail: color-mix(in srgb, var(--flow-source) 88%, var(--flow-ink));
+  --flow-jade-head: color-mix(in srgb, var(--flow-source) 66%, var(--flow-ink));
+}
+:root[data-flow-color-mode='group'] #list section.g:is([data-color='none'], [data-group=''], :not([data-color]))
+  > .row[data-flow-running='true'] {
+  --flow-source: var(--flow-neutral);
+}
+:root[data-flow-color-mode='session'] #list section.g > .row[data-flow-running='true'],
+.flow-preview-branch[data-flow-color-mode='session'] {
+  --flow-source: hsl(var(--flow-session-hue, 145) var(--flow-session-saturation) var(--flow-session-lightness));
+}
+:root[data-flow-color-mode='custom'] #list section.g > .row[data-flow-running='true'],
+.flow-preview-branch[data-flow-color-mode='custom'] {
+  --flow-source: var(--flow-custom);
+}
+/* The entered color remains the ribbon core. Near white on light and near
+   black on dark get only a contrasting edge, endpoint and brighter head. */
+:root:not(.dark)[data-flow-color-mode='custom'][data-flow-custom-contrast='light'] #list section.g > .row[data-flow-running='true'],
+:root:not(.dark) .flow-preview-branch[data-flow-color-mode='custom'][data-flow-custom-contrast='light'],
+:root.dark[data-flow-color-mode='custom'][data-flow-custom-contrast='dark'] #list section.g > .row[data-flow-running='true'],
+:root.dark .flow-preview-branch[data-flow-color-mode='custom'][data-flow-custom-contrast='dark'] {
+  --flow-jade: color-mix(in srgb, var(--flow-source) 54%, var(--flow-ink));
+  --flow-jade-head: color-mix(in srgb, var(--flow-source) 46%, var(--flow-ink));
+  --flow-halo: color-mix(in srgb, var(--flow-source) 48%, var(--flow-ink));
+  --flow-halo-opacity: 0.6;
 }
 
 /* Existing group trunk stays quiet. A fine green connection and terminal dot
@@ -5014,8 +5138,61 @@ section.g:hover .row::after {
   height: 19px;
   overflow: visible;
   opacity: 0;
-  animation: jade-branch-glint 4.2s linear infinite;
+  animation: jade-branch-glint var(--flow-duration) linear infinite;
   animation-delay: var(--flow-delay, 0s);
+}
+
+/* A settings preview is independent of the secondary-page tree guard but obeys
+   its own enable preference, document visibility and reduced-motion rules. */
+.flow-preview-branch {
+  position: relative;
+  display: inline-block;
+  width: 32px;
+  height: 38px;
+  flex: 0 0 32px;
+}
+.flow-preview-branch::before {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 4px;
+  top: 2px;
+  width: 20px;
+  height: 28px;
+  border-left: 1px solid color-mix(in srgb, var(--flow-jade) 55%, var(--tree));
+  border-bottom: 1px solid var(--flow-jade);
+  border-bottom-left-radius: 10px;
+}
+.flow-preview-branch::after {
+  content: '';
+  pointer-events: none;
+  position: absolute;
+  left: 22px;
+  top: 28px;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: var(--flow-jade);
+}
+:root[data-window-active='true']
+  .flow-preview-branch[data-flow-enabled='true']:not([data-flow-preview-enabled='false']) > .flow-glint {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 30px;
+  height: 38px;
+  pointer-events: none;
+  overflow: visible;
+  animation: jade-branch-glint var(--flow-duration) linear infinite;
+  opacity: 0;
+}
+.flow-preview-branch[data-flow-enabled='false']::before,
+.flow-preview-branch[data-flow-preview-enabled='false']::before {
+  border-color: var(--tree);
+}
+.flow-preview-branch[data-flow-enabled='false']::after,
+.flow-preview-branch[data-flow-preview-enabled='false']::after {
+  background: var(--muted);
 }
 
 /* Four short local strokes share ONE registered position animation. The 2px
@@ -5031,11 +5208,11 @@ section.g:hover .row::after {
   stop-color: var(--flow-jade-tail);
 }
 .flow-ribbon-halo {
-  stroke: var(--flow-jade-tail);
+  stroke: var(--flow-halo, var(--flow-jade-tail));
   stroke-width: 4px !important;
   stroke-dasharray: 58 142;
   stroke-dashoffset: var(--jade-flow-position);
-  opacity: 0.14;
+  opacity: var(--flow-halo-opacity, 0.14);
 }
 .flow-ribbon-tail {
   stroke-dasharray: 58 142;
@@ -7148,7 +7325,9 @@ function isSettingsDirty() {
     Object.keys(settingsBase).some((k) =>
       k === 'avatar'
         ? JSON.stringify(settingsBase[k]) !== JSON.stringify(settingsDraft[k])
-        : settingsBase[k] !== settingsDraft[k],
+        : k === 'flow' && settingsBase[k] != null && settingsDraft[k] != null
+          ? !equalFlowPreferences(flowPreference(settingsBase[k]), flowPreference(settingsDraft[k]))
+          : settingsBase[k] !== settingsDraft[k],
     )
   );
 }
@@ -7190,13 +7369,16 @@ const settingLabels = {
   theme: '主题',
   scene: '天空场景',
   avatar: '机器人形象',
+  flow: '运行流光',
 };
-const detailValue = (v) =>
-  typeof v === 'boolean'
-    ? v
-      ? '开启'
-      : '关闭'
-    : ({ compact: '紧凑', comfortable: '舒适', recent: '最近活动', manual: '手动' }[v] ?? String(v));
+const detailValue = (v, key) =>
+  key === 'flow'
+    ? describeFlowPreference(v)
+    : typeof v === 'boolean'
+      ? v
+        ? '开启'
+        : '关闭'
+      : ({ compact: '紧凑', comfortable: '舒适', recent: '最近活动', manual: '手动' }[v] ?? String(v));
 // The current snapshot is immutable by convention; all updates replace statusSnap.
 let statusIndexSource = null;
 let statusIndex = new Map();
@@ -11274,6 +11456,156 @@ motionMedia.addEventListener?.('change', () => {
   const s = petWorkshop;
   if (s && workshopLive(s) && !document.hidden) s.previewPlayer?.resume();
 });
+const flowColorModeLabels = { group: '跟随分组', session: '按会话自动配色', custom: '统一颜色' };
+
+function flowDurationText(durationMs) {
+  return (durationMs / 1000).toFixed(3).replace(/0+$/, '').replace(/\.$/, '.0') + ' 秒/轮';
+}
+
+function describeFlowPreference(value) {
+  const flow = flowPreference(value);
+  return (
+    (flow.enabled ? '开启' : '关闭') +
+    ' / ' +
+    flowDurationText(flow.durationMs) +
+    ' / ' +
+    flowColorModeLabels[flow.colorMode] +
+    (flow.colorMode === 'custom' ? ' ' + flow.color : '') +
+    (value == null ? '（兼容旧设置）' : '')
+  );
+}
+
+function equalFlowPreferences(a, b) {
+  return (
+    a.enabled === b.enabled &&
+    a.durationMs === b.durationMs &&
+    a.colorMode === b.colorMode &&
+    a.color.toUpperCase() === b.color.toUpperCase()
+  );
+}
+
+function flowDraftDirty() {
+  return !equalFlowPreferences(flowPreference(settingsDraft?.flow), flowPreference(settingsBase?.flow));
+}
+
+function draftFlowPreference(value) {
+  // Restore the original reference when all controls are returned to their
+  // saved values, including an old null/legacy setting.
+  const original = settingsBase?.flow;
+  settingsDraft.flow = equalFlowPreferences(value, flowPreference(original)) ? original : { ...value };
+}
+
+function drawFlowSettings(page, head) {
+  const form = tag('section', 'flow-settings');
+  page.append(form);
+  let draft = { ...flowPreference(settingsDraft.flow) };
+  const enabled = tag('input'),
+    speed = tag('input', 'flow-settings-range'),
+    speedOutput = tag('output', 'flow-settings-speed'),
+    speedControl = tag('span', 'flow-settings-speed-control'),
+    picker = tag('input', 'custom-picker'),
+    colorCode = tag('output', 'flow-settings-color-code'),
+    colorControl = tag('span', 'custom-row'),
+    preview = tag('div', 'flow-settings-preview'),
+    example = tag('div', 'flow-settings-example'),
+    branch = tag('div', 'flow-preview-branch'),
+    previewStatus = tag('span', 'flow-settings-preview-status');
+  enabled.type = 'checkbox';
+  enabled.setAttribute('aria-label', '开启运行流光');
+  speed.type = 'range';
+  speed.min = '2000';
+  speed.max = '8000';
+  speed.step = '100';
+  speed.setAttribute('aria-label', '运行流光速度');
+  speedControl.append(speed, speedOutput);
+  picker.type = 'color';
+  picker.setAttribute('aria-label', '统一流光颜色');
+  colorControl.append(picker, colorCode);
+
+  appendSettingField(form, '开启流光', enabled);
+  appendSettingField(form, '速度', speedControl);
+  const colorMode = selectField('配色方式', flowColorModeLabels, draft.colorMode, (value) =>
+    update({ colorMode: value }),
+  );
+  appendSettingField(form, '配色方式', colorMode);
+  const colorRow = appendSettingField(form, '统一颜色', colorControl);
+
+  branch.style.setProperty('--group-color', 'var(--folder-0)');
+  branch.append(createFlowRibbon());
+  example.append(branch, tag('span', 'flow-settings-example-title', '运行中的会话'), previewStatus);
+  preview.append(tag('strong', '', '实时预览'), example);
+  form.append(preview, tag('p', 'help', '仅运行中的会话显示流光，等你和已完成保持静态。'));
+
+  function refresh() {
+    const text = flowDurationText(draft.durationMs);
+    enabled.checked = draft.enabled;
+    speed.value = String(draft.durationMs);
+    speedOutput.textContent = text;
+    speed.setAttribute('aria-valuetext', text);
+    colorMode.value = draft.colorMode;
+    picker.value = draft.color;
+    colorCode.textContent = draft.color.toUpperCase();
+    colorRow.hidden = draft.colorMode !== 'custom';
+    previewStatus.textContent = draft.enabled ? '运行中' : '流光关闭';
+    branch.dataset.flowPreviewEnabled = String(draft.enabled);
+    applyFlowAppearance(branch, draft, 'preview-bot', 'preview-session');
+  }
+
+  function update(patch) {
+    draft = flowPreference({ ...draft, ...patch });
+    draftFlowPreference(draft);
+    refresh();
+  }
+
+  enabled.onchange = () => update({ enabled: enabled.checked });
+  speed.oninput = () => update({ durationMs: Number(speed.value) });
+  picker.oninput = () => {
+    if (customColor(picker.value)) update({ color: picker.value.toUpperCase() });
+  };
+  head.append(
+    btn(
+      '保存设置',
+      () => {
+        // An explicit save also migrates an unchanged legacy value to the one
+        // canonical preference. The original base is retained for conflict checks.
+        settingsDraft.flow = { ...draft };
+        return savePanelPreferences();
+      },
+      'primary',
+    ),
+  );
+  refresh();
+}
+async function savePanelPreferences() {
+  if (busy) return false;
+  lock(true);
+  try {
+    prefs = await api('saveSettings', { preferences: settingsDraft, basePreferences: settingsBase });
+    settingsDraft = { ...prefs };
+    settingsBase = { ...prefs };
+    localFold.clear();
+    draw();
+    syncFlowLines();
+    say('设置已保存', false, true);
+    return true;
+  } catch (e) {
+    say(e.message || '未能保存设置', true);
+    return false;
+  } finally {
+    lock(false);
+  }
+}
+
+function appendSettingField(page, label, control) {
+  const row = tag('div', 'setting-row'),
+    text = tag('label', '', label);
+  text.append(control);
+  text.style.display = 'contents';
+  row.append(text);
+  page.append(row);
+  return row;
+}
+
 function settingsPage() {
   const page = tag('section', 'settings-page');
   list.append(page);
@@ -11289,14 +11621,21 @@ function settingsPage() {
             draw();
           });
         } else {
+          const leavingFlow = settingsMode === 'flow';
           guardedExit(
             () => {
+              if (leavingFlow) {
+                settingsDraft = { ...prefs };
+                settingsBase = { ...prefs };
+              }
               settingsMode = settingsMode === 'petWorkshop' ? 'avatar' : 'main';
               dataText = '';
               importPreview = null;
               draw();
             },
-            settingsMode === 'import' && !!dataText.trim(),
+            leavingFlow
+              ? isSettingsDirty() || flowDraftDirty()
+              : settingsMode === 'import' && !!dataText.trim(),
           );
         }
       },
@@ -11315,9 +11654,11 @@ function settingsPage() {
               ? '机器人形象'
               : settingsMode === 'petWorkshop'
                 ? '宠物工坊'
-                : settingsMode === 'bridge'
-                  ? '主聊天操控'
-                  : '设置',
+                : settingsMode === 'flow'
+                  ? '运行流光'
+                  : settingsMode === 'bridge'
+                    ? '主聊天操控'
+                    : '设置',
     ),
   );
   page.append(head);
@@ -11332,6 +11673,10 @@ function settingsPage() {
   }
   if (settingsMode === 'petWorkshop') {
     drawPetWorkshop(page);
+    return;
+  }
+  if (settingsMode === 'flow') {
+    drawFlowSettings(page, head);
     return;
   }
   if (settingsMode === 'avatar') {
@@ -11454,36 +11799,10 @@ function settingsPage() {
     return;
   }
   if (settingsMode === 'main') {
-    const save = btn(
-      '保存设置',
-      async () => {
-        if (busy) return;
-        lock(true);
-        try {
-          prefs = await api('saveSettings', { preferences: settingsDraft, basePreferences: settingsBase });
-          settingsDraft = { ...prefs };
-          settingsBase = { ...prefs };
-          localFold.clear();
-          draw();
-          say('设置已保存', false, true);
-        } catch (e) {
-          say(e.message || '未能保存设置', true);
-        } finally {
-          lock(false);
-        }
-      },
-      'primary',
-    );
+    const save = btn('保存设置', savePanelPreferences, 'primary');
     head.append(save);
     const section = (n) => page.append(tag('h3', '', n));
-    const field = (label, control) => {
-      const r = tag('div', 'setting-row'),
-        text = tag('label', '', label);
-      text.append(control);
-      text.style.display = 'contents';
-      r.append(text);
-      page.append(r);
-    };
+    const field = (label, control) => appendSettingField(page, label, control);
     const check = (key, label) => {
       const c = tag('input');
       c.type = 'checkbox';
@@ -11510,12 +11829,24 @@ function settingsPage() {
         (v) => setBannerStyle(v),
       ),
     );
-    const flowChk = tag('input');
-    flowChk.type = 'checkbox';
-    flowChk.setAttribute('aria-label', '运行中连线光流');
-    flowChk.checked = flowLines;
-    flowChk.onchange = () => setFlowLines(flowChk.checked);
-    field('运行中连线光流', flowChk);
+    const flowEntry = btn(
+      '',
+      () =>
+        guardedExit(() => {
+          settingsMode = 'flow';
+          settingsDraft = { ...prefs };
+          settingsBase = { ...prefs };
+          draw();
+        }),
+      'action flow-settings-entry',
+      '运行流光',
+    );
+    flowEntry.append(
+      tag('span', '', '运行流光'),
+      tag('span', 'flow-settings-entry-state', flowPreference().enabled ? '开启' : '关闭'),
+      icon('right'),
+    );
+    page.append(flowEntry);
     const scenePreview = tag('div', 'pixel-banner scene-preview'),
       sceneArt = tag('div', 'pixel-bg'),
       sceneCanvas = tag('canvas', 'pixel-sky-canvas'),
@@ -11787,7 +12118,11 @@ function settingsPage() {
             '',
             entry.bot + ' · ' + entry.kind + ' · ' + (settingLabels[entry.label] || entry.label),
           ),
-          tag('div', 'before-after', detailValue(entry.before) + ' → ' + detailValue(entry.after)),
+          tag(
+            'div',
+            'before-after',
+            detailValue(entry.before, entry.label) + ' → ' + detailValue(entry.after, entry.label),
+          ),
         );
         u.append(li);
       }
@@ -11834,7 +12169,7 @@ function settingsPage() {
   }
 }
 function renderPanel() {
-  document.documentElement.dataset.flow = String(flowLines);
+  document.documentElement.dataset.flow = String(flowPreference().enabled);
   document.documentElement.dataset.density = prefs.density;
   document.documentElement.dataset.settings = String(!!settingsMode);
   document.documentElement.dataset.secondary = String(
@@ -12027,13 +12362,57 @@ function renderPanel() {
   syncGroupIndicators();
   syncFlowLines();
 }
-let flowLines = (() => {
+// Legacy opt-out is read once only when the persisted preference is absent.
+const legacyFlowEnabled = (() => {
   try {
     return localStorage.getItem('orca-flow-lines') !== 'false';
   } catch {
     return true;
   }
 })();
+function flowPreference(value = prefs.flow) {
+  const fallback = { enabled: legacyFlowEnabled, durationMs: 4200, colorMode: 'group', color: '#20814F' };
+  if (!value || typeof value !== 'object') return fallback;
+  return {
+    enabled: typeof value.enabled === 'boolean' ? value.enabled : fallback.enabled,
+    durationMs:
+      Number.isInteger(value.durationMs) && value.durationMs >= 2000 && value.durationMs <= 8000
+        ? value.durationMs
+        : fallback.durationMs,
+    colorMode: ['group', 'session', 'custom'].includes(value.colorMode) ? value.colorMode : fallback.colorMode,
+    color: typeof value.color === 'string' && /^#[0-9a-f]{6}$/i.test(value.color)
+      ? value.color.toUpperCase()
+      : fallback.color,
+  };
+}
+function flowSessionHue(bot, chat) {
+  let hash = 2166136261;
+  for (const ch of JSON.stringify([bot, chat])) hash = Math.imul(hash ^ ch.charCodeAt(0), 16777619);
+  return (hash >>> 0) % 360;
+}
+function flowStyle(element, name, value) {
+  if (element.style.getPropertyValue(name) !== value) element.style.setProperty(name, value);
+}
+function flowData(element, name, value) {
+  if (element.dataset[name] !== value) element.dataset[name] = value;
+}
+// Same CSS tokens for the real tree and a settings preview. No storage or DOM geometry.
+function applyFlowAppearance(element, preference = flowPreference(), bot = '', chat = '') {
+  const next = flowPreference(preference);
+  flowData(element, 'flowEnabled', String(next.enabled));
+  flowData(element, 'flowColorMode', next.colorMode);
+  flowStyle(element, '--flow-duration', next.durationMs + 'ms');
+  flowStyle(element, '--flow-custom', next.color);
+  if (next.colorMode === 'custom') {
+    const rgb = next.color.slice(1).match(/../g).map((hex) => parseInt(hex, 16));
+    // Only near-white/light and near-black/dark need a visible contrasting edge.
+    const contrast = Math.min(...rgb) >= 230 ? 'light' : Math.max(...rgb) <= 35 ? 'dark' : '';
+    flowData(element, 'flowCustomContrast', contrast);
+  } else if (element.dataset.flowCustomContrast !== undefined) delete element.dataset.flowCustomContrast;
+  if (next.colorMode === 'session' && bot && chat)
+    flowStyle(element, '--flow-session-hue', String(flowSessionHue(bot, chat)));
+  return next;
+}
 const flowMotionLimit = 8;
 const flowRunningRows = new Set(),
   flowVisibleRows = new Set(),
@@ -12047,7 +12426,7 @@ let flowTreeEnabled = false,
 
 function flowTreeActive() {
   return (
-    flowLines &&
+    flowPreference().enabled &&
     !!view &&
     !document.hidden &&
     !pendingBot &&
@@ -12083,18 +12462,12 @@ function stopFlowExpiry() {
 function resetFlowTree() {
   stopFlowObserver();
   stopFlowExpiry();
-  for (const row of flowRunningRows) delete row.dataset.flowRunning;
+  for (const row of flowRunningRows) {
+    delete row.dataset.flowRunning;
+    row.style.removeProperty('--flow-session-hue');
+  }
   flowRunningRows.clear();
   flowRowOrder = [];
-}
-
-function setFlowLines(on) {
-  flowLines = !!on;
-  document.documentElement.dataset.flow = String(flowLines);
-  try {
-    localStorage.setItem('orca-flow-lines', String(flowLines));
-  } catch {}
-  syncFlowLines();
 }
 
 // A fixed, small elbow follows this row's existing tree branch; no screen-space geometry.
@@ -12210,7 +12583,8 @@ function scheduleFlowExpiry() {
 
 function syncFlowLines() {
   const root = document.documentElement;
-  if (root.dataset.flow !== String(flowLines)) root.dataset.flow = String(flowLines);
+  const preference = applyFlowAppearance(root);
+  flowData(root, 'flow', String(preference.enabled));
   flowTreeEnabled = flowTreeActive();
   flowMotionEnabled = flowMotionActive();
   if (!list || !flowTreeEnabled) {
@@ -12231,10 +12605,13 @@ function syncFlowLines() {
       dot?.remove();
       flowGlints.delete(row);
       delete row.dataset.flowRunning;
+      row.style.removeProperty('--flow-session-hue');
       flowRunningRows.delete(row);
     }
   }
   for (const row of order) {
+    if (preference.colorMode === 'session')
+      flowStyle(row, '--flow-session-hue', String(flowSessionHue(current, row.dataset.chat)));
     if (flowRunningRows.has(row)) continue;
     flowRunningRows.add(row);
     row.dataset.flowRunning = 'true';
