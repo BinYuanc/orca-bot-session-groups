@@ -161,9 +161,8 @@
   stop-color: var(--flow-halo, var(--flow-jade-tail));
 }
 
-/* State remains readable even with flow disabled, but running rows never add
-   three independent wave animations on top of the branch ribbon. */
-#list section.g .row .status-dot.working .status-wave i,
+/* Group-level pulse remains static; individual working glyphs have their own
+   independent visibility-limited motion preference. */
 #list section.g .grp-state-dot.working {
   animation: none !important;
 }

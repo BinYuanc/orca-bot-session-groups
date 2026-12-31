@@ -56,10 +56,11 @@ export function prefs(p: any, installedCustomId?: string): Prefs {
     !exact(p, Object.keys(defaults)) ||
     Object.keys(defaults)
       .filter(
-        (k) => !['aboutText', 'theme', 'scene', 'avatar', 'selectedPetId', 'flow'].includes(k)
+        (k) => !['aboutText', 'theme', 'scene', 'avatar', 'selectedPetId', 'flow', 'runningIconMotion'].includes(k)
       )
       .some((k) => !Object.prototype.hasOwnProperty.call(p, k)) ||
     !['showTime', 'showCount', 'rememberFold'].every((k) => typeof p[k] === 'boolean') ||
+    (Object.hasOwn(p, 'runningIconMotion') && typeof p.runningIconMotion !== 'boolean') ||
     !['compact', 'comfortable'].includes(p.density) ||
     !['recent', 'manual'].includes(p.chatSort) ||
     !['recent', 'manual'].includes(p.groupSort) ||
@@ -78,6 +79,7 @@ export function prefs(p: any, installedCustomId?: string): Prefs {
       Object.hasOwn(p, 'selectedPetId') ? p.selectedPetId : defaults.selectedPetId,
       installedCustomId
     ),
+    runningIconMotion: Object.hasOwn(p, 'runningIconMotion') ? p.runningIconMotion : defaults.runningIconMotion,
     flow: flowOf(Object.hasOwn(p, 'flow') ? p.flow : defaults.flow),
     avatar: avatarOf(Object.prototype.hasOwnProperty.call(p, 'avatar') ? p.avatar : defaults.avatar)
   }

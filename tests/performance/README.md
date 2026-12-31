@@ -12,6 +12,7 @@ python tests/performance/feature-browser.py --cycles 21
 python tests/performance/profile-switch.py
 python tests/performance/virtual-deep.py
 python tests/performance/flow-visibility.py
+python tests/performance/running-icon-motion.py
 python tests/performance/outside-click.py
 python tests/performance/scrollbar-layout.py
 python tests/performance/pet-gaze-boundary.py

@@ -3584,14 +3584,15 @@ svg {
   height: 9px;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root[data-window-active='true'] .status-dot.working .status-wave i {
+  :root[data-window-active='true'][data-running-icon-motion='true'] .status-dot.working:not([data-preview-motion]) .status-wave[data-motion-visible='true'] i,
+  :root[data-window-active='true'] .status-dot.working[data-preview-motion='true'] .status-wave[data-motion-visible='true'] i {
     animation: status-bars 1.05s ease-in-out infinite alternate;
     transform-origin: center;
   }
-  :root[data-window-active='true'] .status-dot.working .status-wave i:nth-child(2) {
+  .status-dot.working .status-wave i:nth-child(2) {
     animation-delay: -0.43s;
   }
-  :root[data-window-active='true'] .status-dot.working .status-wave i:nth-child(3) {
+  .status-dot.working .status-wave i:nth-child(3) {
     animation-delay: -0.73s;
   }
 }
@@ -5274,9 +5275,8 @@ section.g:hover .row::after {
   stop-color: var(--flow-halo, var(--flow-jade-tail));
 }
 
-/* State remains readable even with flow disabled, but running rows never add
-   three independent wave animations on top of the branch ribbon. */
-#list section.g .row .status-dot.working .status-wave i,
+/* Group-level pulse remains static; individual working glyphs have their own
+   independent visibility-limited motion preference. */
 #list section.g .grp-state-dot.working {
   animation: none !important;
 }
@@ -5717,6 +5717,7 @@ let current = '',
     chatSort: 'recent',
     groupSort: 'manual',
     rememberFold: true,
+    runningIconMotion: true,
     aboutText: '会话分组',
     theme: 'system',
     scene: 'auto',
@@ -7598,6 +7599,7 @@ const settingLabels = {
   theme: '主题',
   scene: '天空场景',
   avatar: '机器人形象',
+  runningIconMotion: '运行图标动效',
   flow: '运行流光',
 };
 const detailValue = (v, key) =>
@@ -7637,11 +7639,47 @@ function statusFor(bot, id) {
   return statusIndex.get(bot)?.get(id);
 }
 const stateLabels = { needs: '等你', working: '运行中', done: '已完成', idle: '空闲', unknown: '状态未确认' };
+// A single native observer watches only mounted working glyphs. No per-frame JS,
+// no animation for offscreen glyphs, and no detached-node references on redraw.
+let runningIconObserver = null,
+  runningIconCleanup = null;
+const observedRunningIcons = new Set();
+function watchRunningIcon(wave) {
+  if (typeof IntersectionObserver !== 'function') return;
+  if (!runningIconObserver) {
+    const observer = new IntersectionObserver((entries) => {
+      if (runningIconObserver !== observer) return;
+      for (const e of entries) {
+        if (observedRunningIcons.has(e.target))
+          e.target.dataset.motionVisible = String(e.isIntersecting && e.intersectionRatio > 0);
+      }
+    });
+    runningIconObserver = observer;
+    runningIconCleanup = new MutationObserver(() => {
+      for (const node of observedRunningIcons) {
+        if (!node.isConnected) {
+          observer.unobserve(node);
+          observedRunningIcons.delete(node);
+        }
+      }
+      if (!observedRunningIcons.size) {
+        observer.disconnect();
+        runningIconObserver = null;
+        runningIconCleanup.disconnect();
+        runningIconCleanup = null;
+      }
+    });
+    runningIconCleanup.observe(list, { childList: true, subtree: true });
+  }
+  observedRunningIcons.add(wave);
+  runningIconObserver.observe(wave);
+}
 function statusGlyph(state) {
   if (state === 'working') {
     const wave = tag('span', 'status-wave');
     wave.setAttribute('aria-hidden', 'true');
     for (let n = 0; n < 3; n++) wave.append(tag('i'));
+    watchRunningIcon(wave);
     return wave;
   }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -10750,7 +10788,7 @@ function drawAbout() {
   stage.setAttribute('role', 'img');
   stage.setAttribute('aria-label', text);
   stage.append(tag('div', 'about-plain', text));
-  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.5.2"));
+  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.5.3"));
   const edit = tag('div', 'about-editor');
   if (aboutEditing) {
     const input = tag('input', 'about-input');
@@ -11948,6 +11986,7 @@ function drawFlowSettings(page, head) {
   page.append(form);
   let draft = { ...flowPreference(settingsDraft.flow) };
   const enabled = tag('input'),
+    iconMotion = tag('input'),
     speed = tag('input', 'flow-settings-range'),
     speedOutput = tag('output', 'flow-settings-speed'),
     speedControl = tag('span', 'flow-settings-speed-control'),
@@ -11957,7 +11996,12 @@ function drawFlowSettings(page, head) {
     preview = tag('div', 'flow-settings-preview'),
     example = tag('div', 'flow-settings-example'),
     branch = tag('div', 'flow-preview-branch'),
-    previewStatus = tag('span', 'flow-settings-preview-status');
+    previewStatus = tag('span', 'flow-settings-preview-status'),
+    previewGlyph = tag('span', 'status-dot working');
+  iconMotion.type = 'checkbox';
+  iconMotion.setAttribute('aria-label', '开启运行图标动效');
+  previewGlyph.append(statusGlyph('working'));
+  previewGlyph.setAttribute('aria-hidden', 'true');
   enabled.type = 'checkbox';
   enabled.setAttribute('aria-label', '开启运行流光');
   speed.type = 'range';
@@ -11970,6 +12014,7 @@ function drawFlowSettings(page, head) {
   picker.setAttribute('aria-label', '统一流光颜色');
   colorControl.append(picker, colorCode);
 
+  appendSettingField(form, '运行图标动效', iconMotion);
   appendSettingField(form, '开启流光', enabled);
   appendSettingField(form, '速度', speedControl);
   const colorMode = selectField('配色方式', flowColorModeLabels, draft.colorMode, (value) =>
@@ -11980,13 +12025,15 @@ function drawFlowSettings(page, head) {
 
   branch.style.setProperty('--group-color', 'var(--folder-0)');
   branch.append(createFlowRibbon());
-  example.append(branch, tag('span', 'flow-settings-example-title', '运行中的会话'), previewStatus);
+  example.append(branch, previewGlyph, tag('span', 'flow-settings-example-title', '运行中的会话'), previewStatus);
   preview.append(tag('strong', '', '实时预览'), example);
-  form.append(preview, tag('p', 'help', '仅运行中的会话显示流光，等你和已完成保持静态。'));
+  form.append(preview, tag('p', 'help', '两种动效独立控制，仅运行中的会话动，离开可见范围或隐藏面板后暂停。'));
 
   function refresh() {
     const text = flowDurationText(draft.durationMs);
     enabled.checked = draft.enabled;
+    iconMotion.checked = settingsDraft.runningIconMotion !== false;
+    previewGlyph.dataset.previewMotion = String(iconMotion.checked);
     speed.value = String(draft.durationMs);
     speedOutput.textContent = text;
     speed.setAttribute('aria-valuetext', text);
@@ -11994,7 +12041,7 @@ function drawFlowSettings(page, head) {
     picker.value = draft.color;
     colorCode.textContent = draft.color.toUpperCase();
     colorRow.hidden = draft.colorMode !== 'custom';
-    previewStatus.textContent = draft.enabled ? '运行中' : '流光关闭';
+    previewStatus.textContent = '运行中';
     branch.dataset.flowPreviewEnabled = String(draft.enabled);
     applyFlowAppearance(branch, draft, 'preview-bot', 'preview-session');
   }
@@ -12006,6 +12053,10 @@ function drawFlowSettings(page, head) {
   }
 
   enabled.onchange = () => update({ enabled: enabled.checked });
+  iconMotion.onchange = () => {
+    settingsDraft.runningIconMotion = iconMotion.checked;
+    refresh();
+  };
   speed.oninput = () => update({ durationMs: Number(speed.value) });
   picker.oninput = () => {
     if (customColor(picker.value)) update({ color: picker.value.toUpperCase() });
@@ -12287,7 +12338,7 @@ function settingsPage() {
     );
     flowEntry.append(
       tag('span', '', '运行流光'),
-      tag('span', 'flow-settings-entry-state', flowPreference().enabled ? '开启' : '关闭'),
+      tag('span', 'flow-settings-entry-state', `图标${prefs.runningIconMotion !== false ? '开' : '关'} · 流光${flowPreference().enabled ? '开' : '关'}`),
       icon('right'),
     );
     page.append(flowEntry);
@@ -12861,6 +12912,7 @@ function sessionRowKey(g, c, i, length, pinnedCount) {
 }
 function renderPanel() {
   document.documentElement.dataset.flow = String(flowPreference().enabled);
+  document.documentElement.dataset.runningIconMotion = String(prefs.runningIconMotion !== false);
   document.documentElement.dataset.density = prefs.density;
   document.documentElement.dataset.settings = String(!!settingsMode);
   document.documentElement.dataset.secondary = String(

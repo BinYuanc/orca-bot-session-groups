@@ -42,6 +42,7 @@ function drawFlowSettings(page, head) {
   page.append(form);
   let draft = { ...flowPreference(settingsDraft.flow) };
   const enabled = tag('input'),
+    iconMotion = tag('input'),
     speed = tag('input', 'flow-settings-range'),
     speedOutput = tag('output', 'flow-settings-speed'),
     speedControl = tag('span', 'flow-settings-speed-control'),
@@ -51,7 +52,12 @@ function drawFlowSettings(page, head) {
     preview = tag('div', 'flow-settings-preview'),
     example = tag('div', 'flow-settings-example'),
     branch = tag('div', 'flow-preview-branch'),
-    previewStatus = tag('span', 'flow-settings-preview-status');
+    previewStatus = tag('span', 'flow-settings-preview-status'),
+    previewGlyph = tag('span', 'status-dot working');
+  iconMotion.type = 'checkbox';
+  iconMotion.setAttribute('aria-label', '开启运行图标动效');
+  previewGlyph.append(statusGlyph('working'));
+  previewGlyph.setAttribute('aria-hidden', 'true');
   enabled.type = 'checkbox';
   enabled.setAttribute('aria-label', '开启运行流光');
   speed.type = 'range';
@@ -64,6 +70,7 @@ function drawFlowSettings(page, head) {
   picker.setAttribute('aria-label', '统一流光颜色');
   colorControl.append(picker, colorCode);
 
+  appendSettingField(form, '运行图标动效', iconMotion);
   appendSettingField(form, '开启流光', enabled);
   appendSettingField(form, '速度', speedControl);
   const colorMode = selectField('配色方式', flowColorModeLabels, draft.colorMode, (value) =>
@@ -74,13 +81,15 @@ function drawFlowSettings(page, head) {
 
   branch.style.setProperty('--group-color', 'var(--folder-0)');
   branch.append(createFlowRibbon());
-  example.append(branch, tag('span', 'flow-settings-example-title', '运行中的会话'), previewStatus);
+  example.append(branch, previewGlyph, tag('span', 'flow-settings-example-title', '运行中的会话'), previewStatus);
   preview.append(tag('strong', '', '实时预览'), example);
-  form.append(preview, tag('p', 'help', '仅运行中的会话显示流光，等你和已完成保持静态。'));
+  form.append(preview, tag('p', 'help', '两种动效独立控制，仅运行中的会话动，离开可见范围或隐藏面板后暂停。'));
 
   function refresh() {
     const text = flowDurationText(draft.durationMs);
     enabled.checked = draft.enabled;
+    iconMotion.checked = settingsDraft.runningIconMotion !== false;
+    previewGlyph.dataset.previewMotion = String(iconMotion.checked);
     speed.value = String(draft.durationMs);
     speedOutput.textContent = text;
     speed.setAttribute('aria-valuetext', text);
@@ -88,7 +97,7 @@ function drawFlowSettings(page, head) {
     picker.value = draft.color;
     colorCode.textContent = draft.color.toUpperCase();
     colorRow.hidden = draft.colorMode !== 'custom';
-    previewStatus.textContent = draft.enabled ? '运行中' : '流光关闭';
+    previewStatus.textContent = '运行中';
     branch.dataset.flowPreviewEnabled = String(draft.enabled);
     applyFlowAppearance(branch, draft, 'preview-bot', 'preview-session');
   }
@@ -100,6 +109,10 @@ function drawFlowSettings(page, head) {
   }
 
   enabled.onchange = () => update({ enabled: enabled.checked });
+  iconMotion.onchange = () => {
+    settingsDraft.runningIconMotion = iconMotion.checked;
+    refresh();
+  };
   speed.oninput = () => update({ durationMs: Number(speed.value) });
   picker.oninput = () => {
     if (customColor(picker.value)) update({ color: picker.value.toUpperCase() });

@@ -343,6 +343,33 @@ test('flow validation rejects malformed values without writes and preserves old 
   assert.deepEqual((await a.settings()).flow,flow)
 })
 
+test('running icon motion is independent, legacy-safe, validated and round-trips',async()=>{
+  const {f,a}=await fresh(),initial=await a.settings()
+  assert.equal(initial.runningIconMotion,true)
+  const old={...initial} as any;delete old.runningIconMotion
+  await f.storage.set('local.groups.v2',{rev:0,prefs:old,states:[],slots:[]})
+  const legacyRaw=structuredClone(f.raw)
+  assert.equal((await a.settings()).runningIconMotion,true);assert.deepEqual(f.raw,legacyRaw)
+  const chosen=await a.saveSettings({basePreferences:old,preferences:{...old,runningIconMotion:false}})
+  assert.equal(chosen.runningIconMotion,false)
+  const flow={enabled:false,durationMs:4500,colorMode:'group',color:'#123456'}
+  const [motion,merged]=await Promise.all([
+    a.saveSettings({basePreferences:chosen,preferences:{...chosen,runningIconMotion:true}}),
+    a.saveSettings({basePreferences:chosen,preferences:{...chosen,flow}})
+  ])
+  assert.equal(motion.runningIconMotion,true);assert.equal(merged.runningIconMotion,true);assert.deepEqual(merged.flow,flow)
+  const off=await a.saveSettings({basePreferences:merged,preferences:{...merged,runningIconMotion:false}})
+  const raw=structuredClone(f.raw),backup=await a.exportConfig()
+  assert.equal(backup.preferences.runningIconMotion,false)
+  await assert.rejects(a.saveSettings({basePreferences:off,preferences:{...off,runningIconMotion:'false'}}))
+  assert.deepEqual(f.raw,raw)
+  const legacy=structuredClone(backup);delete (legacy.preferences as any).runningIconMotion
+  const preview=await a.previewImport({text:JSON.stringify(legacy)})
+  assert.ok(!preview.details.some(d=>d.label==='runningIconMotion'))
+  await a.applyImport({token:preview.token});assert.equal((await a.settings()).runningIconMotion,false)
+  const cold=makeApi(f.storage,f.run);assert.equal((await cold.settings()).runningIconMotion,false);assert.deepEqual((await cold.settings()).flow,flow)
+})
+
 test('flow remains atomic under concurrent edits and full backup round trip',async()=>{
   const {f,a}=await fresh(),initial=await a.settings(),baseFlow={enabled:true,durationMs:4500,colorMode:'group',color:'#123456'}
   const chosen=await a.saveSettings({basePreferences:initial,preferences:{...initial,flow:baseFlow}})

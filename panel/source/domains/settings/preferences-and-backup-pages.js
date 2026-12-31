@@ -261,7 +261,7 @@ function settingsPage() {
     );
     flowEntry.append(
       tag('span', '', '运行流光'),
-      tag('span', 'flow-settings-entry-state', flowPreference().enabled ? '开启' : '关闭'),
+      tag('span', 'flow-settings-entry-state', `图标${prefs.runningIconMotion !== false ? '开' : '关'} · 流光${flowPreference().enabled ? '开' : '关'}`),
       icon('right'),
     );
     page.append(flowEntry);

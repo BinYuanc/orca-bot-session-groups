@@ -39,7 +39,7 @@ for(const k of ['offsetTop','offsetLeft','offsetHeight','offsetWidth']){const x=
 window.requestAnimationFrame=(...a)=>{if(probeDepth)flowRAF++;return oldRAF(...a)};
 window.setInterval=(...a)=>{if(probeDepth)flowIntervals++;return oldInterval(...a)};
 window.setTimeout=(...a)=>{if(probeDepth)flowTimers++;return oldTimeout(...a)};
-window.IntersectionObserver=class extends oldIO{observe(n){observed++;actualObserved.add(n);super.observe(n)} unobserve(n){unobserved++;actualObserved.delete(n);super.unobserve(n)} disconnect(){disconnects++;actualObserved.clear();super.disconnect()}};
+window.IntersectionObserver=class extends oldIO{observedRows=new Set();observe(n){if(n.matches('.row')){observed++;actualObserved.add(n);this.observedRows.add(n)}super.observe(n)} unobserve(n){if(this.observedRows.delete(n)){unobserved++;actualObserved.delete(n)}super.unobserve(n)} disconnect(){if(this.observedRows.size){disconnects++;for(const n of this.observedRows)actualObserved.delete(n);this.observedRows.clear()}super.disconnect()}};
 function drawRow(wrap,g,c,index,length){
  const row=tag('div','row'+(index===length-1?' last':'')+(c.selected?' selected':''));
  row.dataset.chat=c.id;applySessionPresentation(row,c,current);const open=tag('button','open');open.append(tag('span','name',c.title),tag('span','meta',c.meta||'Now'));

@@ -27,11 +27,47 @@ function statusFor(bot, id) {
   return statusIndex.get(bot)?.get(id);
 }
 const stateLabels = { needs: '等你', working: '运行中', done: '已完成', idle: '空闲', unknown: '状态未确认' };
+// A single native observer watches only mounted working glyphs. No per-frame JS,
+// no animation for offscreen glyphs, and no detached-node references on redraw.
+let runningIconObserver = null,
+  runningIconCleanup = null;
+const observedRunningIcons = new Set();
+function watchRunningIcon(wave) {
+  if (typeof IntersectionObserver !== 'function') return;
+  if (!runningIconObserver) {
+    const observer = new IntersectionObserver((entries) => {
+      if (runningIconObserver !== observer) return;
+      for (const e of entries) {
+        if (observedRunningIcons.has(e.target))
+          e.target.dataset.motionVisible = String(e.isIntersecting && e.intersectionRatio > 0);
+      }
+    });
+    runningIconObserver = observer;
+    runningIconCleanup = new MutationObserver(() => {
+      for (const node of observedRunningIcons) {
+        if (!node.isConnected) {
+          observer.unobserve(node);
+          observedRunningIcons.delete(node);
+        }
+      }
+      if (!observedRunningIcons.size) {
+        observer.disconnect();
+        runningIconObserver = null;
+        runningIconCleanup.disconnect();
+        runningIconCleanup = null;
+      }
+    });
+    runningIconCleanup.observe(list, { childList: true, subtree: true });
+  }
+  observedRunningIcons.add(wave);
+  runningIconObserver.observe(wave);
+}
 function statusGlyph(state) {
   if (state === 'working') {
     const wave = tag('span', 'status-wave');
     wave.setAttribute('aria-hidden', 'true');
     for (let n = 0; n < 3; n++) wave.append(tag('i'));
+    watchRunningIcon(wave);
     return wave;
   }
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');

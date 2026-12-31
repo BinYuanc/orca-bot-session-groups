@@ -23,6 +23,7 @@ export function createPreferenceCommands(store: PluginStateStore) {
           desired.avatar = base.avatar
         if (!Object.hasOwn(p.preferences, 'selectedPetId')) desired.selectedPetId = base.selectedPetId
         if (!Object.hasOwn(p.preferences, 'flow')) desired.flow = base.flow
+        if (!Object.hasOwn(p.preferences, 'runningIconMotion')) desired.runningIconMotion = base.runningIconMotion
         for (const k of Object.keys(defaults) as (keyof Prefs)[])
           if (
             !samePref(desired[k], base[k]) &&

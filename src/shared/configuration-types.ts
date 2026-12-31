@@ -16,6 +16,7 @@ export const defaults = {
   theme: 'system',
   scene: 'auto',
   selectedPetId: 'classic',
+  runningIconMotion: true,
   flow: null as FlowPreference | null,
   avatar: { default: '', busy: '', waiting: '', sleep: '' }
 }

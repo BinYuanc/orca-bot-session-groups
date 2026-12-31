@@ -90,6 +90,7 @@ const settingLabels = {
   theme: '主题',
   scene: '天空场景',
   avatar: '机器人形象',
+  runningIconMotion: '运行图标动效',
   flow: '运行流光',
 };
 const detailValue = (v, key) =>
