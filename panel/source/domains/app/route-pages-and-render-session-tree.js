@@ -79,7 +79,9 @@ function renderPanel() {
   const s = view.state,
     links = new Map(s.links.map((l) => [l.chat, l.group]));
   let gs = s.groups.slice();
-  const visible = visibleChats(), ordinary = visible.filter((c) => !c.home), byGroup = new Map();
+  const visible = visibleChats(),
+    ordinary = visible.filter((c) => !c.home),
+    byGroup = new Map();
   for (const c of ordinary) {
     const gid = links.get(c.id) || null;
     if (!byGroup.has(gid)) byGroup.set(gid, []);
@@ -113,7 +115,8 @@ function renderPanel() {
         wrap.style.setProperty('--custom-color', g.color);
       }
     }
-    const rows = orderedRows(byGroup.get(g.id) || [], g);
+    const rows = orderedRows(byGroup.get(g.id) || [], g),
+      pinnedCount = sessionPinnedPrefix(rows);
     const h = tag('div', 'ghead'),
       fold = btn('', () => toggleFold(g), 'fold', (g.fold ? '▸ ' : '▾ ') + g.name);
     fold.removeAttribute('title');
@@ -129,12 +132,13 @@ function renderPanel() {
       pin.append(icon('pin'));
       h.append(pin);
     }
-    const latestChat = rows.reduce((latest, c) => !latest || recent(c, latest) < 0 ? c : latest, null),
+    const latestChat = rows.reduce((latest, c) => (!latest || recent(c, latest) < 0 ? c : latest), null),
       latest = latestChat?.lastActivityAt || 0;
     if (g.fold) {
       if (latestChat) {
-        const pv = tag('span', 'fold-preview', latestChat.title);
-        pv.dataset.tip = '最新：' + latestChat.title;
+        const pv = sessionTitleNode('span', 'fold-preview', latestChat);
+        pv.dataset.tip = '最新：' + (pv.dataset.tip || sessionDisplayTitle(latestChat));
+        delete pv.dataset.truncTip;
         h.append(pv);
       }
       appendTime(h, latest);
@@ -182,8 +186,9 @@ function renderPanel() {
     };
     if (!g.fold) {
       if (!rows.length) wrap.append(tag('div', 'empty', g.id ? '拖会话到这里' : '没有未分组会话'));
-      if (rows.length >= virtualSessionThreshold) registerVirtualSessionGroup(wrap, h, g, rows, groups);
-      else rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups));
+      if (rows.length >= virtualSessionThreshold)
+        registerVirtualSessionGroup(wrap, h, g, rows, groups, pinnedCount);
+      else rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups, pinnedCount));
     }
     list.append(wrap);
   }

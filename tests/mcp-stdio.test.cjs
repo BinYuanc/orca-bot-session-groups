@@ -73,3 +73,41 @@ test('backpressure is bounded: excess valid request gets busy promptly while pri
  resolveFirst({ok:true,result:{revision:7}});
 });
 
+
+
+test('all seven scoped controls are advertised and validated before bridge RPC', async t => {
+ const f=await fixture(t), c=child(t,f.home); const initReply=await init(c);
+ a.equal(initReply.result.serverInfo.version,'0.5.0');
+ c.send({jsonrpc:'2.0',id:2,method:'tools/list'}); const list=await c.next();
+ const variants=list.result.tools.find(t=>t.name==='propose_changes').inputSchema.properties.operations.items.oneOf;
+ const names=variants.flatMap(x=>x.properties.op.const?[x.properties.op.const]:x.properties.op.enum);
+ const all=[
+  {op:'renameGroup',group:'new:g',name:'Updated'},
+  {op:'removeGroup',group:'new:g'},
+  {op:'setGroupColor',group:'other',color:'#aAbBcC'},
+  {op:'setGroupPinned',group:'other',pinned:true},
+  {op:'setChatAlias',chat:'chat1',alias:null},
+  {op:'setChatColor',chat:'chat1',color:null},
+  {op:'setChatPinned',chat:'chat1',pinned:false}
+ ];
+ for(const op of all)a(names.includes(op.op));
+ const send=(id,operations)=>c.send({jsonrpc:'2.0',id,method:'tools/call',params:{name:'propose_changes',arguments:{bot:'a',revision:7,requestId:'req'+id,operations}}});
+ send(3,[{op:'createGroup',name:'Group',ref:'new:g'},...all]);
+ a.equal((await c.next()).result.isError,false); a.equal(f.calls.length,1);
+ const bad=[
+  {op:'renameGroup',group:'new:forward',name:'bad'},
+  {op:'setGroupPinned',group:'real',pinned:'true'},
+  {op:'setGroupColor',group:'real',color:null},
+  {op:'setChatAlias',chat:'chat1',alias:'x'.repeat(61)},
+  {op:'setChatAlias',chat:'chat1',alias:'   '},
+  {op:'setChatAlias',chat:'chat1',alias:'good',force:true},
+  {op:'setChatColor',chat:'chat1',color:'#123'},
+  {op:'setChatPinned',chat:'chat1',pinned:1},
+  {op:'removeGroup',group:'real',bot:'other'},
+  {op:'deleteChat',chat:'chat1'}
+ ];
+ for(let i=0;i<bad.length;i++){
+  send(4+i,[{op:'createGroup',name:'ok',ref:'new:g'},bad[i]]);
+  a.equal((await c.next()).result.isError,true);a.equal(f.calls.length,1);
+ }
+})

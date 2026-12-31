@@ -853,6 +853,8 @@ svg {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
@@ -1658,7 +1660,10 @@ svg {
   outline: none;
   color: var(--fg);
   max-height: calc(100vh - 16px);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 .choice-head {
   display: flex;
@@ -1684,6 +1689,35 @@ svg {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.session-alias-editor {
+  display: grid;
+  gap: 6px;
+}
+.session-alias-original,
+.session-alias-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.session-alias-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+  background: var(--card-base);
+  color: var(--fg);
+}
+.session-alias-input[aria-invalid='true'] {
+  border-color: #ae5750;
+}
+.session-alias-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 .choice-grid {
   display: grid;
@@ -1874,9 +1908,11 @@ svg {
   inset: 0;
   z-index: 90;
   background: transparent;
+  pointer-events: none;
 }
 .group-context-menu {
   position: fixed;
+  pointer-events: auto;
   width: min(190px, calc(100vw - 16px));
   padding: 5px;
   background: var(--card-base);
@@ -1885,7 +1921,10 @@ svg {
   border-radius: 10px;
   box-shadow: 0 9px 24px color-mix(in srgb, var(--fg) 20%, transparent);
   max-height: calc(100vh - 16px);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 .context-item {
   width: 100%;
@@ -2439,8 +2478,6 @@ svg {
   box-shadow: 0 10px 28px color-mix(in srgb, var(--fg) 15%, transparent);
   padding: 7px;
   max-height: calc(100vh - 16px);
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .overflow-menu[data-kind='group'] .context-item {
   height: 38px;
@@ -2649,7 +2686,6 @@ svg {
 }
 .choice-popup {
   max-height: calc(100vh - 16px);
-  overflow: auto;
 }
 .custom-user-icon {
   border-top: 1px solid var(--line);
@@ -5104,6 +5140,16 @@ section.g:hover .row::after {
 .flow-preview-branch[data-flow-color-mode='custom'] {
   --flow-source: var(--flow-custom);
 }
+/* An explicit chat color is stronger than inherited/automatic colors, but a
+   deliberate global flow color remains authoritative. Non-flow tree trunks keep
+   their group identity; only the individual chat's branch receives its color. */
+:root:is([data-flow-color-mode='group'], [data-flow-color-mode='session'])
+  #list section.g > .row[data-flow-running='true'][data-chat-color='custom'] {
+  --flow-source: var(--chat-color, var(--flow-neutral));
+}
+#list section.g > .row[data-chat-color='custom']::after {
+  border-top-color: color-mix(in srgb, var(--chat-color, var(--tree)) 76%, var(--tree));
+}
 /* The entered color remains the ribbon core. Near white on light and near
    black on dark get only a contrasting edge, endpoint and brighter head. */
 :root:not(.dark)[data-flow-color-mode='custom'][data-flow-custom-contrast='light'] #list section.g > .row[data-flow-running='true'],
@@ -6945,24 +6991,108 @@ function selectField(label, choices, value, fn) {
   };
   return e;
 }
+// Current view metadata is authoritative, including an explicitly cleared alias.
+// Cross-Bot lists use the worker's projection without confusing duplicate IDs.
+let sessionMetaState = null;
+let sessionMetaIndex = new Map();
+
+function currentSessionMetadata() {
+  const state = view?.state;
+  if (!Array.isArray(state?.chatMeta)) {
+    if (sessionMetaState) {
+      sessionMetaState = null;
+      sessionMetaIndex = new Map();
+    }
+    return null;
+  }
+  if (state !== sessionMetaState) {
+    sessionMetaState = state;
+    sessionMetaIndex = new Map(state.chatMeta.map((meta) => [meta.chat, meta]));
+  }
+  return sessionMetaIndex;
+}
+
+function sessionMetadata(chat, bot = chat?.bot || current) {
+  if (!chat || chat.home) return null;
+  const id = typeof chat === 'string' ? chat : chat.id || chat.chat;
+  const local = bot === current ? currentSessionMetadata() : null;
+  if (local) return local.get(id) || null;
+  return typeof chat === 'object' ? chat : null;
+}
+
+function sessionDisplayTitle(chat, bot = chat?.bot || current, fallback = '未命名会话') {
+  if (chat?.home) return '主聊天';
+  const meta = sessionMetadata(chat, bot);
+  if (meta?.alias) return meta.alias;
+  if (bot !== current || !currentSessionMetadata()) return chat?.displayTitle || chat?.title || fallback;
+  return chat?.title || fallback;
+}
+
+function setSessionTitle(element, chat, bot = chat?.bot || current, fallback) {
+  const label = sessionDisplayTitle(chat, bot, fallback);
+  element.textContent = label;
+  if (!chat?.home && chat?.title && label !== chat.title) {
+    delete element.dataset.truncTip;
+    element.dataset.tip = label + ' · 原名：' + chat.title;
+  } else {
+    delete element.dataset.tip;
+    element.dataset.truncTip = label;
+  }
+  return element;
+}
+
+function sessionTitleNode(type, cls, chat, bot = chat?.bot || current, fallback) {
+  return setSessionTitle(tag(type, cls), chat, bot, fallback);
+}
+
+function sessionPinned(chat, bot = chat?.bot || current) {
+  return sessionMetadata(chat, bot)?.pinned === true;
+}
+
+function sessionPinnedPrefix(rows) {
+  let count = 0;
+  while (count < rows.length && sessionPinned(rows[count])) count++;
+  return count;
+}
+
+function applySessionPresentation(row, chat, bot = current) {
+  const meta = sessionMetadata(chat, bot),
+    color = meta?.color;
+  row.dataset.chatPinned = String(meta?.pinned === true);
+  if (!color) return;
+  const token = customColor(color)
+    ? color
+    : color === 'auto'
+      ? 'var(--folder-' + groupColor(bot + ':' + chat.id) + ')'
+      : /^[0-5]$/.test(color)
+        ? 'var(--folder-' + color + ')'
+        : 'var(--muted)';
+  row.dataset.chatColor = 'custom';
+  row.style.setProperty('--chat-color', token);
+}
 const recent = (a, b) => (b.lastActivityAt || 0) - (a.lastActivityAt || 0);
 function groupChatSort(g) {
   return g?.sort || prefs.chatSort;
 }
 function orderedRows(rows, g) {
   const a = rows.slice();
+  const pinOrder = (x, y) => Number(sessionPinned(y)) - Number(sessionPinned(x));
   if (groupChatSort(g) === 'name')
     return a.sort(
-      (x, y) => x.title.localeCompare(y.title, 'zh-CN', { numeric: true }) || x.id.localeCompare(y.id),
+      (x, y) =>
+        pinOrder(x, y) ||
+        sessionDisplayTitle(x).localeCompare(sessionDisplayTitle(y), 'zh-CN', { numeric: true }) ||
+        x.id.localeCompare(y.id),
     );
   if (groupChatSort(g) === 'manual') {
     const rank = new Map((view.state.order || []).map((id, i) => [id, i]));
     a.sort(
       (x, y) =>
+        pinOrder(x, y) ||
         (rank.get(x.id) ?? Number.MAX_SAFE_INTEGER) - (rank.get(y.id) ?? Number.MAX_SAFE_INTEGER) ||
         recent(x, y),
     );
-  } else a.sort(recent);
+  } else a.sort((x, y) => pinOrder(x, y) || recent(x, y));
   return a;
 }
 function toggleFold(g) {
@@ -7342,6 +7472,47 @@ function guardedExit(fn, dirty = isSettingsDirty()) {
   confirmDraft = fn;
   draw();
 }
+function exitSettingsToPreviousView() {
+  settingsMode = '';
+  settingsDraft = { ...prefs };
+  settingsBase = { ...prefs };
+  dataText = '';
+  importPreview = null;
+  confirmDraft = null;
+  draw();
+}
+function outsideSettingsDirty() {
+  return (
+    isSettingsDirty() ||
+    (settingsMode === 'flow' && flowDraftDirty()) ||
+    (settingsMode === 'import' && !!dataText.trim())
+  );
+}
+// Only receive clicks actually inside this panel document. A native picker or an
+// unrelated host/iframe may blur the panel without delivering a click; blur is not dismissal.
+document.addEventListener('click', (event) => {
+  if (!settingsMode || busy || confirmDraft || choice || groupMenu || event.defaultPrevented) return;
+  const target = event.target;
+  if (!(target instanceof Element) || target.closest('.settings-page, .choice-overlay, .group-menu-overlay, [role=dialog]'))
+    return;
+  const page = list.querySelector('.settings-page');
+  if (!page) return;
+  const mode = settingsMode, source = view, ticket = serial, draft = settingsDraft;
+  const live = () => settingsMode === mode && view === source && serial === ticket && settingsDraft === draft;
+  if (outsideSettingsDirty()) {
+    // The current draft stays exactly as it is until the existing confirmation resolves.
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    guardedExit(exitSettingsToPreviousView, true);
+    return;
+  }
+  // Let the original target and all of its click handlers finish first. If that
+  // action already moved to another page, do not redraw or undo it here.
+  setTimeout(() => {
+    if (live() && !confirmDraft && !choice && !groupMenu && !outsideSettingsDirty()) exitSettingsToPreviousView();
+  }, 0);
+}, true);
+
 function discardPrompt(page) {
   if (!confirmDraft) return;
   const w = tag('div', 'draft-warning');
@@ -7526,10 +7697,20 @@ function drawBento() {
   // cross-Bot snapshot simply to determine whether six preview cards changed.
   const preview = (key, items) => [items.length, items.slice(0, bentoExpand.has(key) ? items.length : 6)],
     sig = JSON.stringify([
-      fresh, refreshing, statusSnap?.partial, coverage?.chatsComplete,
-      rows.some((c) => c.hidden === null), prefs.showTime, Math.floor(Date.now() / 60000),
-      [...bentoExpand], dismissExpanded, preview('needs', waiting), preview('working', working),
-      preview('focus', focus), preview('recent', activity), dismissed.length,
+      fresh,
+      refreshing,
+      statusSnap?.partial,
+      coverage?.chatsComplete,
+      rows.some((c) => c.hidden === null),
+      prefs.showTime,
+      Math.floor(Date.now() / 60000),
+      [...bentoExpand],
+      dismissExpanded,
+      preview('needs', waiting),
+      preview('working', working),
+      preview('focus', focus),
+      preview('recent', activity),
+      dismissed.length,
       dismissExpanded ? dismissed : null,
     ]);
   if (prev?.dataset.renderSig === sig) return;
@@ -7576,9 +7757,9 @@ function drawBento() {
             '',
             () => openExternalTarget(c),
             'bento-open',
-            '打开 ' + c.botName + ' · ' + (c.home ? '主聊天' : c.title),
+            '打开 ' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
           );
-        const ct = tag('span', 'bento-title', c.home ? '主聊天' : c.title);
+        const ct = sessionTitleNode('span', 'bento-title', c, c.bot);
         stampStatus(ct, c.bot, c.id);
         const info = tag('span', 'bento-meta');
         info.append(tag('span', 'bento-bot', c.botName));
@@ -7598,7 +7779,7 @@ function drawBento() {
               '×',
               () => changeReminder(c, false),
               'bento-dismiss',
-              '收起本次提醒：' + c.botName + ' · ' + c.title,
+              '收起本次提醒：' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
             ),
           );
         cards.append(wrap);
@@ -7644,8 +7825,13 @@ function drawBento() {
       for (const c of dismissed) {
         const r = tag('div', 'bento-restore');
         r.append(
-          tag('span', '', c.botName + ' · ' + (c.home ? '主聊天' : c.title)),
-          btn('恢复', () => changeReminder(c, true), '', '恢复提醒：' + c.botName + ' · ' + c.title),
+          tag('span', '', c.botName + ' · ' + sessionDisplayTitle(c, c.bot)),
+          btn(
+            '恢复',
+            () => changeReminder(c, true),
+            '',
+            '恢复提醒：' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
+          ),
         );
         d.append(r);
       }
@@ -7752,8 +7938,13 @@ function drawWaiting() {
   zone.append(heading);
   const row = (c, restoring = false) => {
     const wrap = tag('div', 'waiting-row'),
-      r = btn('', () => openExternalTarget(c), 'waiting-open', c.botName + ' · ' + c.title);
-    r.append(tag('span', 'wait-title', c.home ? '主聊天' : c.title), tag('span', 'wait-bot', c.botName));
+      r = btn(
+        '',
+        () => openExternalTarget(c),
+        'waiting-open',
+        c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
+      );
+    r.append(sessionTitleNode('span', 'wait-title', c, c.bot), tag('span', 'wait-bot', c.botName));
     if (c.hidden) r.append(tag('span', 'wait-hidden', '已隐藏'));
     r.append(
       tag('span', 'wait-count', c.needsCount ? c.needsCount + (c.itemComplete ? '' : '+') + ' 待办' : '等待'),
@@ -7765,7 +7956,7 @@ function drawWaiting() {
         restoring ? '↺' : '×',
         () => changeReminder(c, restoring),
         'dismiss-x',
-        (restoring ? '恢复提醒：' : '收起本次提醒：') + c.botName + ' · ' + c.title,
+        (restoring ? '恢复提醒：' : '收起本次提醒：') + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
       ),
     );
     return wrap;
@@ -7875,7 +8066,8 @@ function syncWaitingRelayButtons(locked = busy) {
 }
 
 function paintWaitingRelay() {
-  const state = waitingRelay, wrap = $('waiting-relay');
+  const state = waitingRelay,
+    wrap = $('waiting-relay');
   if (!wrap) return;
   const row = state.visible && relaySnapshotFresh(state.snap) ? state.target : null;
   if (!row) {
@@ -7885,12 +8077,13 @@ function paintWaitingRelay() {
     syncWaitingRelayButtons();
     return;
   }
-  const title = row.home ? '主聊天' : row.title || '未命名会话',
+  const title = sessionDisplayTitle(row, row.bot),
     label = row.botName + ' · ' + title,
     sig = JSON.stringify([row.bot, row.id, label]);
   if (state.rendered !== sig) {
-    const open = $('waiting-relay-open'), dismiss = $('waiting-relay-dismiss');
-    $('waiting-relay-name').textContent = title;
+    const open = $('waiting-relay-open'),
+      dismiss = $('waiting-relay-dismiss');
+    setSessionTitle($('waiting-relay-name'), row, row.bot);
     open.title = '打开待你接力：' + label;
     open.setAttribute('aria-label', open.title);
     dismiss.title = '收起本次提醒（原待办保留）：' + label;
@@ -7918,10 +8111,12 @@ function refreshWaitingRelay(visible, reduced, snap = statusSnap) {
     state.snap = snap;
     state.at = snap.at;
     // Reuse the status projection, without re-reading on theme/scene rerenders.
-    const waits = waitingRows(), confirmed = waits.filter(relayConfirmed);
+    const waits = waitingRows(),
+      confirmed = waits.filter(relayConfirmed);
     const fresh = [];
     for (const row of confirmed) {
-      const key = relayKey(row), episode = row.waitEpisode;
+      const key = relayKey(row),
+        episode = row.waitEpisode;
       if (typeof episode === 'string' && episode) {
         if (state.baseline && state.seen.get(key) !== episode) fresh.push(row);
         state.seen.set(key, episode);
@@ -7972,7 +8167,8 @@ function currentWaitingRelayTarget() {
 async function openWaitingRelayTarget() {
   const row = currentWaitingRelayTarget();
   if (!row) return;
-  const state = waitingRelay, key = relayKey(row);
+  const state = waitingRelay,
+    key = relayKey(row);
   state.opening = true;
   syncWaitingRelayButtons();
   try {
@@ -8106,10 +8302,7 @@ function drawJump() {
   sel.add(new Option('选择当前 Bot 的会话进行编号', ''));
   for (const c of view.chats)
     sel.add(
-      new Option(
-        (c.home ? '主聊天' : c.title) + (hiddenIds().has(c.id) && !c.home ? '（已隐藏）' : ''),
-        c.id,
-      ),
+      new Option(sessionDisplayTitle(c) + (hiddenIds().has(c.id) && !c.home ? '（已隐藏）' : ''), c.id),
     );
   if (jumpTarget?.bot === current) sel.value = jumpTarget.chat;
   const origin = current,
@@ -8117,7 +8310,9 @@ function drawJump() {
   sel.onchange = () => {
     if (busy || current !== origin || serial !== ticket || !jumpMode) return;
     const c = view.chats.find((c) => c.id === sel.value);
-    jumpTarget = c ? { bot: current, chat: c.id, title: c.home ? '主聊天' : c.title } : null;
+    jumpTarget = c
+      ? { bot: current, chat: c.id, title: c.title, home: c.home, displayTitle: sessionDisplayTitle(c) }
+      : null;
     slotConfirm = null;
     draw();
   };
@@ -8169,7 +8364,7 @@ function drawJump() {
     r.dataset.slot = String(n);
     o.disabled = !jumpTarget && (!s || !s.available);
     const text = tag('div', 'slot-text');
-    text.append(tag('span', 'name', s ? s.title || '会话不可用' : '未绑定'));
+    text.append(s ? sessionTitleNode('span', 'name', s, s.bot, '会话不可用') : tag('span', 'name', '未绑定'));
     if (s)
       text.append(
         tag(
@@ -8265,12 +8460,12 @@ function chooseSlot(n) {
     slotConfirm = {
       slot: n,
       message:
-        (s ? '编号 ' + n + ' 当前绑定 ' + (s.title || '不可用会话') + '。' : '') +
+        (s ? '编号 ' + n + ' 当前绑定 ' + sessionDisplayTitle(s, s.bot, '已绑定会话') + '。' : '') +
         (old ? '此会话原编号为 ' + old.slot + '。' : '') +
         ' 确认将 ' +
         n +
         ' 绑定到 ' +
-        jumpTarget.title +
+        sessionDisplayTitle(jumpTarget, jumpTarget.bot) +
         '？',
     };
     draw();
@@ -8280,7 +8475,7 @@ function chooseSlot(n) {
 }
 async function saveSlot(n, confirm) {
   if (!jumpTarget || !jumpData || busy) return;
-  const target = { ...jumpTarget },
+  const target = { bot: jumpTarget.bot, chat: jumpTarget.chat },
     rev = jumpData.rev,
     bot = current,
     ticket = serial,
@@ -8655,8 +8850,9 @@ async function change(op, group, extra = {}) {
     rev = source.state.rev,
     old = new Set(source.state.hidden || []);
   const live = () => serial === ticket && current === bot && view === source,
-    visibilityChange = ['hide', 'restore', 'restoreAll', 'batchHide', 'batchRestore'].includes(op);
-  if (visibilityChange) {
+    visibilityChange = ['hide', 'restore', 'restoreAll', 'batchHide', 'batchRestore'].includes(op),
+    metadataChange = ['setChatAlias', 'setChatColor', 'setChatPinned'].includes(op);
+  if (visibilityChange || metadataChange) {
     statusEpoch++;
     refreshing = false;
   }
@@ -8686,7 +8882,7 @@ async function change(op, group, extra = {}) {
   } finally {
     if (live()) {
       lock(false);
-      if (visibilityChange) refreshStatus();
+      if (visibilityChange || metadataChange) refreshStatus(metadataChange);
     }
   }
 }
@@ -8802,8 +8998,25 @@ function closeGroupMenu(restore = true) {
     if (restore) old.trigger.focus();
   }
 }
+// Non-modal menus exist inside this document only. Closing on a genuine outside
+// pointer/click never captures the intended action of another control.
+function dismissOverflowOnOutside(event) {
+  if (!groupMenu || !(event.target instanceof Node)) return;
+  const overlay = document.getElementById('group-menu-overlay');
+  const popup = overlay?.firstElementChild;
+  if (popup?.contains(event.target) || groupMenu.trigger?.contains(event.target)) return;
+  closeGroupMenu(false);
+}
+document.addEventListener('pointerdown', dismissOverflowOnOutside, true);
+document.addEventListener('click', dismissOverflowOnOutside, true);
+
 function openMenuSurface(kind, label, ev, anchor) {
   if (busy) return null;
+  // The trigger itself toggles the same menu (including native keyboard clicks).
+  if (ev?.type === 'click' && groupMenu?.kind === kind && groupMenu.trigger === anchor) {
+    closeGroupMenu(false);
+    return null;
+  }
   closeGroupMenu(false);
   runtimePorts.closeChoice(false);
   menu = kind;
@@ -8816,9 +9029,6 @@ function openMenuSurface(kind, label, ev, anchor) {
   anchor?.setAttribute('aria-expanded', 'true');
   const overlay = tag('div', 'group-menu-overlay');
   overlay.id = 'group-menu-overlay';
-  overlay.addEventListener('click', (e) => {
-    if (groupMenu === context && e.target === overlay) closeGroupMenu();
-  });
   const box = tag('div', 'group-context-menu overflow-menu');
   box.dataset.kind = kind;
   box.setAttribute('role', 'menu');
@@ -9035,9 +9245,11 @@ function openGroupMenu(g, ev, trigger, renameNow = false) {
   if (renameNow) editName();
   else rename.focus();
 }
-function openChatMenu(g, c, index, length, groups, custom, ev, trigger) {
+function openChatMenu(g, c, index, segmentStart, segmentEnd, groups, custom, ev, trigger) {
   const destinations = groups.filter((x) => x.id !== g.id),
-    entries = [];
+    entries = [],
+    meta = sessionMetadata(c),
+    title = sessionDisplayTitle(c);
   if (destinations.length)
     entries.push({
       label: '移动到分组',
@@ -9056,21 +9268,44 @@ function openChatMenu(g, c, index, length, groups, custom, ev, trigger) {
           })),
         ),
     });
-  entries.push({
-    label: '会话图标',
-    glyph: 'folder',
-    run: (a) =>
-      openChoice('chatIcon', { id: c.id, title: c.title, icon: custom || '' }, { currentTarget: a }),
-  });
-  if (groupChatSort(g) === 'manual' && (index > 0 || index < length - 1)) {
+  entries.push(
+    {
+      label: '重命名',
+      glyph: 'pencil',
+      key: '仅显示',
+      run: (a) =>
+        openChoice(
+          'chatAlias',
+          { id: c.id, title, originalTitle: c.title, alias: meta?.alias || '' },
+          { currentTarget: a },
+        ),
+    },
+    {
+      label: '会话颜色',
+      glyph: 'palette',
+      run: (a) =>
+        openChoice('chatColor', { id: c.id, title, color: meta?.color || null }, { currentTarget: a }),
+    },
+    {
+      label: '会话图标',
+      glyph: 'folder',
+      run: (a) => openChoice('chatIcon', { id: c.id, title, icon: custom || '' }, { currentTarget: a }),
+    },
+    {
+      label: meta?.pinned ? '取消组内置顶' : '组内置顶',
+      glyph: 'pin',
+      run: () => change('setChatPinned', null, { chat: c.id, pinned: !meta?.pinned }),
+    },
+  );
+  if (groupChatSort(g) === 'manual' && (index > segmentStart || index < segmentEnd)) {
     entries.push(null);
-    if (index > 0)
+    if (index > segmentStart)
       entries.push({
         label: '上移会话',
         glyph: 'up',
         run: () => change('reorderChat', g.id, { chat: c.id, direction: 'up' }),
       });
-    if (index < length - 1)
+    if (index < segmentEnd)
       entries.push({
         label: '下移会话',
         glyph: 'down',
@@ -9079,10 +9314,14 @@ function openChatMenu(g, c, index, length, groups, custom, ev, trigger) {
   }
   entries.push(
     null,
-    { label: '设置编号', glyph: 'number', run: () => goJump({ bot: current, chat: c.id, title: c.title }) },
+    {
+      label: '设置编号',
+      glyph: 'number',
+      run: () => goJump({ bot: current, chat: c.id, title: c.title, displayTitle: title }),
+    },
     { label: '隐藏会话', glyph: 'eyeOff', run: () => change('hide', null, { chat: c.id }) },
   );
-  openOverflowMenu('chat', '管理 ' + c.title, ev, trigger, entries);
+  openOverflowMenu('chat', '管理 ' + title, ev, trigger, entries);
 }
 function openHeaderMenu(ev) {
   const anchor = $('options'),
@@ -9170,6 +9409,16 @@ function closeChoice(restore = true) {
 }
 function openChoice(kind, target, ev) {
   if (busy || !view) return;
+  const colorMode = kind === 'groupColor' || kind === 'chatColor',
+    aliasMode = kind === 'chatAlias',
+    choiceLabel = {
+      groupColor: '分组颜色',
+      groupIcon: '分组图标',
+      avatar: '机器人形象',
+      chatColor: '会话颜色',
+      chatAlias: '重命名会话显示名',
+      chatIcon: '会话图标',
+    }[kind];
   closeGroupMenu(false);
   closeChoice(false);
   const trigger = ev?.currentTarget || document.activeElement,
@@ -9206,30 +9455,11 @@ function openChoice(kind, target, ev) {
     };
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
-  box.setAttribute(
-    'aria-label',
-    kind === 'groupColor'
-      ? '分组颜色'
-      : kind === 'groupIcon'
-        ? '分组图标'
-        : kind === 'avatar'
-          ? '机器人形象'
-          : '会话图标',
-  );
+  box.setAttribute('aria-label', choiceLabel);
   box.tabIndex = -1;
   const head = tag('div', 'choice-head');
   head.append(
-    tag(
-      'strong',
-      '',
-      kind === 'groupColor'
-        ? '分组颜色'
-        : kind === 'groupIcon'
-          ? '分组图标'
-          : kind === 'avatar'
-            ? '机器人形象'
-            : '会话图标',
-    ),
+    tag('strong', '', choiceLabel),
     btn(
       '×',
       () => {
@@ -9240,33 +9470,35 @@ function openChoice(kind, target, ev) {
     ),
   );
   box.append(head, tag('div', 'choice-target', target.name || target.title || ''));
-  const grid = tag('div', kind === 'groupColor' ? 'choice-grid color-grid' : 'choice-grid icon-grid'),
-    value =
-      kind === 'groupColor'
-        ? target.color || 'auto'
-        : kind === 'groupIcon'
-          ? (target.icon ?? 'folder')
-          : target.icon || '';
+  const grid = tag('div', colorMode ? 'choice-grid color-grid' : 'choice-grid icon-grid'),
+    value = colorMode
+      ? target.color || 'auto'
+      : kind === 'groupIcon'
+        ? (target.icon ?? 'folder')
+        : target.icon || '';
   const save = (v) => {
     if (!live()) return;
     closeChoice(false);
     if (kind === 'avatar') saveAvatar(target.key, v);
     else if (kind === 'chatIcon') change('chatIcon', null, { chat: target.id, icon: v });
+    else if (kind === 'chatColor')
+      change('setChatColor', null, { chat: target.id, color: v === 'auto' ? null : v });
+    else if (aliasMode) change('setChatAlias', null, { chat: target.id, alias: v });
     else
       change('style', target.id, {
         color: kind === 'groupColor' ? v : target.color || 'auto',
         icon: kind === 'groupIcon' ? v : (target.icon ?? 'folder'),
       });
   };
-  if (kind === 'groupColor') {
+  if (colorMode) {
     renderColorSwatches(grid, {
-      labels: colorNames,
-      selected: value,
+      labels: kind === 'chatColor' ? { ...colorNames, auto: '跟随分组' } : colorNames,
+      selected: kind === 'chatColor' && target.color === 'auto' ? '' : value,
       createButton: btn,
       onSelect: save,
       variant: 'picker',
     });
-  } else {
+  } else if (!aliasMode) {
     for (const k of ['', ...Object.keys(iconNames)]) {
       const label = k ? iconNames[k] : '无图标',
         item = btn('', () => save(k), 'choice-option', label);
@@ -9280,8 +9512,57 @@ function openChoice(kind, target, ev) {
       grid.append(item);
     }
   }
-  if (!ev?.customOnly && kind !== 'avatar') box.append(grid);
-  if (kind === 'groupColor') {
+  if (!ev?.customOnly && kind !== 'avatar' && !aliasMode) box.append(grid);
+  if (aliasMode) {
+    const area = tag('div', 'session-alias-editor'),
+      original = tag('p', 'session-alias-original', '原名：' + (target.originalTitle || '')),
+      input = tag('input', 'session-alias-input'),
+      error = tag('span', 'custom-error'),
+      controls = tag('div', 'session-alias-controls');
+    input.type = 'text';
+    input.value = target.alias || target.originalTitle || '';
+    input.placeholder = '输入显示名';
+    input.maxLength = 60;
+    input.setAttribute('aria-label', '会话显示名');
+    const apply = btn(
+      '保存',
+      () => {
+        if (live() && !apply.disabled) {
+          const next = input.value.trim();
+          save(next && next !== target.originalTitle ? next : null);
+        }
+      },
+      'custom-apply',
+      '保存显示名',
+    );
+    const restore = btn('恢复原名', () => save(null), 'user-icon-entry');
+    restore.disabled = !target.alias;
+    const update = () => {
+      const next = input.value.trim();
+      const valid = next.length <= 60 && !/[\x00-\x1f\x7f]/.test(input.value);
+      error.textContent = valid ? '' : '显示名最多60个字符';
+      input.setAttribute('aria-invalid', String(!valid));
+      apply.disabled =
+        !valid || next === (target.alias || target.originalTitle || '') || (!target.alias && !next);
+    };
+    input.oninput = update;
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter' && !apply.disabled) {
+        e.preventDefault();
+        apply.click();
+      }
+    };
+    area.append(
+      original,
+      tag('p', 'session-alias-help', '仅改变插件中的显示名，不修改 Orca 原会话标题。'),
+      input,
+      error,
+    );
+    controls.append(restore, apply);
+    area.append(controls);
+    box.append(area);
+    update();
+  } else if (colorMode) {
     const custom = tag('div', 'custom-color'),
       title = tag('div', 'custom-title', customColor(value) ? '自定义颜色 · 当前' : '自定义颜色'),
       row = tag('div', 'custom-row'),
@@ -9491,10 +9772,12 @@ function openChoice(kind, target, ev) {
   });
   (ev?.customOnly
     ? box.querySelector('.custom-hex')
-    : box.querySelector('[aria-pressed=true]') ||
-      (kind === 'groupColor' && customColor(value) ? box.querySelector('.custom-hex') : null) ||
+    : box.querySelector('.session-alias-input') ||
+      box.querySelector('[aria-pressed=true]') ||
+      (colorMode && customColor(value) ? box.querySelector('.custom-hex') : null) ||
       box.querySelector('button')
   )?.focus();
+  if (aliasMode) box.querySelector('.session-alias-input')?.select();
 }
 function makeGrip(kind, item, g) {
   const h = tag('button', 'sort-grip');
@@ -9532,13 +9815,24 @@ function startSort(e, kind, item, g, handle) {
           )
         : [...parent.children].filter((x) => x.matches('.row[data-chat]'));
   const index = virtual ? Number(item.dataset.virtualIndex) : items.indexOf(item);
-  if (index < 0 || (virtual ? virtual.rows.length : items.length) < 2) return;
+  const count = virtual ? virtual.rows.length : items.length,
+    pinnedCount =
+      kind === 'chat'
+        ? virtual
+          ? virtual.pinnedCount
+          : items.filter((x) => x.dataset.chatPinned === 'true').length
+        : 0,
+    pinned = kind === 'chat' && item.dataset.chatPinned === 'true',
+    segmentStart = kind === 'chat' && !pinned ? pinnedCount : 0,
+    segmentEnd = pinned ? pinnedCount - 1 : count - 1;
+  if (index < segmentStart || index > segmentEnd || segmentEnd <= segmentStart) return;
   e.preventDefault();
   e.stopPropagation();
   const startRects = virtual ? [] : items.map((x) => x.getBoundingClientRect()),
     r = virtual ? item.getBoundingClientRect() : startRects[index],
-    gap =
-      virtual ? virtualSessionStride() - r.height : index < items.length - 1
+    gap = virtual
+      ? virtualSessionStride() - r.height
+      : index < items.length - 1
         ? startRects[index + 1].top - r.bottom
         : index > 0
           ? r.top - startRects[index - 1].bottom
@@ -9570,6 +9864,8 @@ function startSort(e, kind, item, g, handle) {
     startRect: r,
     index,
     target: index,
+    segmentStart,
+    segmentEnd,
     rects: startRects,
     extent,
     ghost,
@@ -9616,7 +9912,7 @@ function sortTarget(d, y, scrollDelta) {
   if (d.virtual) {
     const distance = (y + scrollDelta - d.startRect.top - d.startRect.height / 2) / d.extent;
     const offset = distance > 0 ? Math.floor(distance) : Math.ceil(distance);
-    return Math.max(0, Math.min(d.virtual.rows.length - 1, d.index + offset));
+    return Math.max(d.segmentStart, Math.min(d.segmentEnd, d.index + offset));
   }
   let target = d.index;
   for (let i = 0; i < d.rects.length; i++) {
@@ -9628,7 +9924,7 @@ function sortTarget(d, y, scrollDelta) {
     }
     if (i > d.index && y > middle) target = i;
   }
-  return target;
+  return Math.max(d.segmentStart, Math.min(d.segmentEnd, target));
 }
 function sortTick() {
   const d = sortDrag;
@@ -9657,7 +9953,8 @@ function sortTick() {
   if (d.virtual) syncVirtualSessionWindows(false, true);
   const visibleItems = d.virtual ? [...d.virtual.nodes.values()] : d.items;
   for (let j = 0; j < visibleItems.length; j++) {
-    const element = visibleItems[j], i = d.virtual ? Number(element.dataset.virtualIndex) : j;
+    const element = visibleItems[j],
+      i = d.virtual ? Number(element.dataset.virtualIndex) : j;
     if (element !== d.item) {
       element.classList.add('sort-peer');
       const shift =
@@ -9728,7 +10025,9 @@ async function finishSort(commit) {
     updateStatus();
     return;
   }
-  const ids = d.virtual ? d.virtual.rows.map((x) => x.id) : d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
+  const ids = d.virtual
+      ? d.virtual.rows.map((x) => x.id)
+      : d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
     moved = ids.splice(index, 1)[0];
   ids.splice(target, 0, moved);
   if (!d.virtual) {
@@ -9766,7 +10065,10 @@ async function finishSort(commit) {
       lock(false);
       const q = d.kind === 'group' ? '.g[data-group]' : '.row[data-chat]',
         k = d.kind === 'group' ? 'group' : 'chat';
-      (d.virtual ? locateSessionRow(moved, d.y - list.getBoundingClientRect().top) : [...list.querySelectorAll(q)].find((x) => x.dataset[k] === moved))
+      (d.virtual
+        ? locateSessionRow(moved, d.y - list.getBoundingClientRect().top)
+        : [...list.querySelectorAll(q)].find((x) => x.dataset[k] === moved)
+      )
         ?.querySelector('.sort-grip')
         ?.focus({ preventScroll: true });
     }
@@ -9788,13 +10090,18 @@ function drawHome(c) {
   p.append(r);
   list.append(p);
 }
-function drawRow(wrap, g, c, index, length, groups) {
+function drawRow(wrap, g, c, index, length, groups, pinnedCount = 0) {
   const origin = current,
     ticket = serial,
     live = () => !busy && current === origin && serial === ticket;
   const selected = isSelected(current, c.id),
     row = tag('div', 'row' + (selected ? ' selected' : '') + (index === length - 1 ? ' last' : ''));
   row.dataset.chat = c.id;
+  applySessionPresentation(row, c);
+  const displayName = sessionDisplayTitle(c),
+    pinned = sessionPinned(c),
+    segmentStart = pinned ? 0 : pinnedCount,
+    segmentEnd = pinned ? pinnedCount - 1 : length - 1;
   row.draggable = !organizing;
   row.ondragstart = (e) => {
     if (!live()) {
@@ -9822,20 +10129,25 @@ function drawRow(wrap, g, c, index, length, groups) {
   if (organizing) {
     check = tag('input');
     check.type = 'checkbox';
-    check.setAttribute('aria-label', '选择 ' + c.title);
+    check.setAttribute('aria-label', '选择 ' + displayName);
     check.checked = marked.has(c.id);
     check.onchange = toggle;
     row.classList.toggle('checked', check.checked);
     row.append(check);
   }
-  const title = btn('', organizing ? toggle : () => openChat(c), 'open', c.title);
+  const title = btn('', organizing ? toggle : () => openChat(c), 'open', displayName);
   title.removeAttribute('title');
   title.setAttribute('aria-pressed', String(selected));
   const custom = (view.state.icons || []).find((x) => x.chat === c.id)?.icon;
   if (custom) title.append(icon(custom));
-  const nm = tag('span', 'name', c.title);
-  nm.dataset.truncTip = c.title;
+  const nm = sessionTitleNode('span', 'name', c);
   title.append(nm);
+  if (pinned) {
+    const pin = tag('span', 'group-pin session-pin');
+    pin.dataset.tip = '组内置顶';
+    pin.append(icon('pin'));
+    title.append(pin);
+  }
   if (isCronTitle(c.title)) {
     const ct = tag('span', 'cron-tag');
     ct.append(icon('clock'), tag('span', '', '定时'));
@@ -9846,12 +10158,12 @@ function drawRow(wrap, g, c, index, length, groups) {
   let trigger;
   const cm = (e) => {
     if (!live()) return;
-    openChatMenu(g, c, index, length, groups, custom, e, trigger);
+    openChatMenu(g, c, index, segmentStart, segmentEnd, groups, custom, e, trigger);
   };
   row.append(title);
   if (!organizing) {
-    if (groupChatSort(g) === 'manual') row.append(makeGrip('chat', row, g));
-    trigger = menuButton(cm, '移动 ' + c.title, false);
+    if (groupChatSort(g) === 'manual' && segmentEnd > segmentStart) row.append(makeGrip('chat', row, g));
+    trigger = menuButton(cm, '移动 ' + displayName, false);
     row.append(trigger);
     row.oncontextmenu = (e) => {
       e.preventDefault();
@@ -9879,10 +10191,20 @@ function virtualSessionStride() {
     parseFloat(style.getPropertyValue('--virtual-row-gap'))
   );
 }
-function registerVirtualSessionGroup(wrap, head, g, rows, groups) {
+function registerVirtualSessionGroup(wrap, head, g, rows, groups, pinnedCount = sessionPinnedPrefix(rows)) {
   wrap.dataset.virtual = 'true';
   wrap.dataset.logicalRows = String(rows.length);
-  const group = { wrap, head, g, rows, groups, nodes: new Map(), spacers: new Map(), signature: '' };
+  const group = {
+    wrap,
+    head,
+    g,
+    rows,
+    groups,
+    pinnedCount,
+    nodes: new Map(),
+    spacers: new Map(),
+    signature: '',
+  };
   virtualSessionGroups.set(wrap, group);
   rows.forEach((row, i) => virtualSessionTargets.set(row.id, { group, index: i }));
   materializeVirtualSessionRows(group, [], virtualSessionStride());
@@ -9891,7 +10213,7 @@ function materializeVirtualSessionRows(group, indices, stride) {
   const signature = stride + ':' + indices.join(',');
   if (group.signature === signature) return false;
   group.signature = signature;
-  const { wrap, head, nodes, spacers, rows, g, groups } = group;
+  const { wrap, head, nodes, spacers, rows, g, groups, pinnedCount } = group;
   const needed = new Set(indices);
   for (const [i, node] of nodes) {
     if (!needed.has(i)) {
@@ -9899,7 +10221,8 @@ function materializeVirtualSessionRows(group, indices, stride) {
       nodes.delete(i);
     }
   }
-  const ordered = [], gaps = new Set();
+  const ordered = [],
+    gaps = new Set();
   function gap(from, end) {
     if (end <= from) return;
     const key = from + ':' + end;
@@ -9918,7 +10241,7 @@ function materializeVirtualSessionRows(group, indices, stride) {
     gap(cursor, i);
     let node = nodes.get(i);
     if (!node) {
-      node = drawRow(document.createDocumentFragment(), g, rows[i], i, rows.length, groups);
+      node = drawRow(document.createDocumentFragment(), g, rows[i], i, rows.length, groups, pinnedCount);
       node.dataset.virtualIndex = String(i);
       nodes.set(i, node);
     }
@@ -9942,8 +10265,10 @@ function materializeVirtualSessionRows(group, indices, stride) {
 }
 function syncVirtualSessionWindows(redrawFlow = true, duringSort = false) {
   if (!virtualSessionGroups.size || (sortDrag && !duringSort)) return false;
-  const viewport = list.getBoundingClientRect(), stride = virtualSessionStride();
-  const top = viewport.top, bottom = viewport.bottom;
+  const viewport = list.getBoundingClientRect(),
+    stride = virtualSessionStride();
+  const top = viewport.top,
+    bottom = viewport.bottom;
   if (!(stride > 0) || bottom <= top) return false;
   const focused = document.activeElement?.closest('.row[data-virtual-index]');
   const trigger = (groupMenu?.trigger || choice?.trigger)?.closest('.row[data-virtual-index]');
@@ -9954,7 +10279,8 @@ function syncVirtualSessionWindows(redrawFlow = true, duringSort = false) {
   }));
   let changed = false;
   for (const { group, origin } of regions) {
-    const { wrap, rows } = group, n = rows.length;
+    const { wrap, rows } = group,
+      n = rows.length;
     const lo = Math.max(0, Math.min(n, Math.floor((top - origin) / stride) - virtualSessionOverscan));
     const hi = Math.max(0, Math.min(n, Math.ceil((bottom - origin) / stride) + virtualSessionOverscan));
     const indices = new Set();
@@ -9967,7 +10293,14 @@ function syncVirtualSessionWindows(redrawFlow = true, duringSort = false) {
       const source = virtualSessionTargets.get(drag.chat);
       if (source?.group === group) indices.add(source.index);
     }
-    if (materializeVirtualSessionRows(group, [...indices].sort((a, b) => a - b), stride)) changed = true;
+    if (
+      materializeVirtualSessionRows(
+        group,
+        [...indices].sort((a, b) => a - b),
+        stride,
+      )
+    )
+      changed = true;
   }
   if (changed && redrawFlow && !sortDrag) syncFlowLines();
   return changed;
@@ -9983,11 +10316,14 @@ function locateSessionRow(chat, offset = 0) {
   const virtual = virtualSessionTargets.get(chat);
   if (virtual && !virtual.group.nodes.has(virtual.index)) {
     const start = virtual.group.head.getBoundingClientRect().bottom;
-    list.scrollTop += start - list.getBoundingClientRect().top + virtual.index * virtualSessionStride() - offset;
+    list.scrollTop +=
+      start - list.getBoundingClientRect().top + virtual.index * virtualSessionStride() - offset;
     syncVirtualSessionWindows();
   }
-  return virtual?.group.nodes.get(virtual.index) ||
-    [...list.querySelectorAll('.row[data-chat]')].find((row) => row.dataset.chat === chat);
+  return (
+    virtual?.group.nodes.get(virtual.index) ||
+    [...list.querySelectorAll('.row[data-chat]')].find((row) => row.dataset.chat === chat)
+  );
 }
 function virtualSessionGroup(wrap) {
   return virtualSessionGroups.get(wrap);
@@ -9996,7 +10332,8 @@ list.addEventListener('focusin', scheduleVirtualSessionWindows);
 // Tab from a retained offscreen row must not skip the unmounted sessions in between.
 list.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || e.defaultPrevented || busy || sortDrag) return;
-  const row = e.target.closest('.row[data-virtual-index]'), group = row && virtualSessionGroup(row.parentElement);
+  const row = e.target.closest('.row[data-virtual-index]'),
+    group = row && virtualSessionGroup(row.parentElement);
   if (!group) return;
   const index = Number(row.dataset.virtualIndex),
     adjacent = index + (e.shiftKey ? -1 : 1),
@@ -10315,7 +10652,7 @@ function drawAbout() {
   stage.setAttribute('role', 'img');
   stage.setAttribute('aria-label', text);
   stage.append(tag('div', 'about-plain', text));
-  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.4.1"));
+  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.5.0"));
   const edit = tag('div', 'about-editor');
   if (aboutEditing) {
     const input = tag('input', 'about-input');
@@ -10412,13 +10749,18 @@ function drawReminderPage() {
     const r = tag('div', 'restore-reminder-row'),
       main = tag('div', 'restore-reminder-main');
     main.append(
-      tag('span', 'name', c.home ? '主聊天' : c.title),
+      sessionTitleNode('span', 'name', c, c.bot),
       tag('span', 'destination', c.botName + ' · ' + (c.needsCount ? c.needsCount + ' 待办' : '等待')),
     );
     stampStatus(main, c.bot, c.id);
     r.append(
       main,
-      btn('恢复', () => changeReminder(c, true), 'restore', '恢复提醒：' + c.botName + ' · ' + c.title),
+      btn(
+        '恢复',
+        () => changeReminder(c, true),
+        'restore',
+        '恢复提醒：' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
+      ),
     );
     page.append(r);
   }
@@ -10454,8 +10796,13 @@ function drawHidden() {
       group =
         view.state.groups.find((g) => g.id === view.state.links.find((l) => l.chat === c.id)?.group)?.name ||
         '未分组';
-    n.append(tag('span', 'name', c.title), tag('span', 'destination', '恢复至 ' + group));
-    const b = btn('恢复', () => change('restore', null, { chat: c.id }), 'restore', '恢复 ' + c.title);
+    n.append(sessionTitleNode('span', 'name', c), tag('span', 'destination', '恢复至 ' + group));
+    const b = btn(
+      '恢复',
+      () => change('restore', null, { chat: c.id }),
+      'restore',
+      '恢复 ' + sessionDisplayTitle(c),
+    );
     r.append(n, b);
     list.append(r);
   }
@@ -11618,11 +11965,7 @@ function settingsPage() {
       '‹ 返回',
       () => {
         if (settingsMode === 'main') {
-          guardedExit(() => {
-            settingsMode = '';
-            settingsDraft = { ...prefs };
-            draw();
-          });
+          guardedExit(exitSettingsToPreviousView);
         } else {
           const leavingFlow = settingsMode === 'flow';
           guardedExit(
@@ -12252,7 +12595,9 @@ function renderPanel() {
   const s = view.state,
     links = new Map(s.links.map((l) => [l.chat, l.group]));
   let gs = s.groups.slice();
-  const visible = visibleChats(), ordinary = visible.filter((c) => !c.home), byGroup = new Map();
+  const visible = visibleChats(),
+    ordinary = visible.filter((c) => !c.home),
+    byGroup = new Map();
   for (const c of ordinary) {
     const gid = links.get(c.id) || null;
     if (!byGroup.has(gid)) byGroup.set(gid, []);
@@ -12286,7 +12631,8 @@ function renderPanel() {
         wrap.style.setProperty('--custom-color', g.color);
       }
     }
-    const rows = orderedRows(byGroup.get(g.id) || [], g);
+    const rows = orderedRows(byGroup.get(g.id) || [], g),
+      pinnedCount = sessionPinnedPrefix(rows);
     const h = tag('div', 'ghead'),
       fold = btn('', () => toggleFold(g), 'fold', (g.fold ? '▸ ' : '▾ ') + g.name);
     fold.removeAttribute('title');
@@ -12302,12 +12648,13 @@ function renderPanel() {
       pin.append(icon('pin'));
       h.append(pin);
     }
-    const latestChat = rows.reduce((latest, c) => !latest || recent(c, latest) < 0 ? c : latest, null),
+    const latestChat = rows.reduce((latest, c) => (!latest || recent(c, latest) < 0 ? c : latest), null),
       latest = latestChat?.lastActivityAt || 0;
     if (g.fold) {
       if (latestChat) {
-        const pv = tag('span', 'fold-preview', latestChat.title);
-        pv.dataset.tip = '最新：' + latestChat.title;
+        const pv = sessionTitleNode('span', 'fold-preview', latestChat);
+        pv.dataset.tip = '最新：' + (pv.dataset.tip || sessionDisplayTitle(latestChat));
+        delete pv.dataset.truncTip;
         h.append(pv);
       }
       appendTime(h, latest);
@@ -12355,8 +12702,9 @@ function renderPanel() {
     };
     if (!g.fold) {
       if (!rows.length) wrap.append(tag('div', 'empty', g.id ? '拖会话到这里' : '没有未分组会话'));
-      if (rows.length >= virtualSessionThreshold) registerVirtualSessionGroup(wrap, h, g, rows, groups);
-      else rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups));
+      if (rows.length >= virtualSessionThreshold)
+        registerVirtualSessionGroup(wrap, h, g, rows, groups, pinnedCount);
+      else rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups, pinnedCount));
     }
     list.append(wrap);
   }
@@ -12784,6 +13132,8 @@ motionMedia.addEventListener('change', syncFlowLines);
 (function setupRobotGaze() {
   const robot = $('pixel-robot');
   if (!robot) return;
+  const header = $('pixel-header'),
+    shell = header?.closest('.shell');
   const body = robot.querySelector('.bot-body'),
     head = robot.querySelector('.bot-head'),
     eyes = robot.querySelector('.bot-eyes'),
@@ -12806,7 +13156,65 @@ motionMedia.addEventListener('change', syncFlowLines);
     vp = 0,
     sx = 0,
     sy = 0,
-    raf = 0;
+    raf = 0,
+    tracking = false,
+    returning = false,
+    lastPointer = null,
+    zone = null,
+    observedHome = null;
+
+  const contextActive = () =>
+    !!view &&
+    !pendingBot &&
+    !bentoMode &&
+    !settingsMode &&
+    !hiddenMode &&
+    !jumpMode &&
+    !reminderMode &&
+    !aboutMode &&
+    !document.hidden &&
+    !motionMedia.matches &&
+    document.documentElement.dataset.secondary !== 'true' &&
+    document.documentElement.dataset.bento !== 'true' &&
+    document.documentElement.dataset.navigating !== 'true';
+
+  // Measure only when layout/scroll invalidates the cached rectangle, never
+  // from the spring frame. The red zone ends at the visible home wrapper.
+  const readZone = () => {
+    if (!header || !shell) return null;
+    const h = header.getBoundingClientRect(),
+      s = shell.getBoundingClientRect(),
+      tabs = bots?.getBoundingClientRect();
+    if (!(h.width > 0 && h.height > 0 && s.width > 0 && s.height > 0)) return null;
+    const top = Math.max(0, s.top, h.top),
+      left = Math.max(0, s.left),
+      right = Math.min(innerWidth, s.right);
+    let bottom = Math.min(innerHeight, s.bottom, Math.max(h.bottom, tabs?.height ? tabs.bottom : h.bottom));
+    const home = list.querySelector(':scope > .pinned');
+    if (home) {
+      const r = home.getBoundingClientRect(),
+        listRect = list.getBoundingClientRect();
+      const visible =
+        r.width > 0 &&
+        r.height > 0 &&
+        r.top >= listRect.top - 0.5 &&
+        r.bottom <= listRect.bottom + 0.5 &&
+        r.top >= top &&
+        r.bottom <= Math.min(innerHeight, s.bottom) + 0.5;
+      if (visible) bottom = Math.max(bottom, Math.min(r.bottom, innerHeight, s.bottom));
+    }
+    return { top, left, right, bottom };
+  };
+  const inZone = (point) => {
+    const z = zone || (zone = readZone());
+    return (
+      !!z &&
+      point.clientX >= z.left &&
+      point.clientX < z.right &&
+      point.clientY >= z.top &&
+      point.clientY < z.bottom
+    );
+  };
   const setShift = (el, x, y, rot = 0, isSvg = true) => {
     if (!el) return;
     if (isSvg)
@@ -12909,31 +13317,48 @@ motionMedia.addEventListener('change', syncFlowLines);
   releasePetGazeSpring = () => {
     stop();
     tx = ty = tp = cx = cy = cp = gx = gy = vx = vy = vp = sx = sy = 0;
+    tracking = returning = false;
+    lastPointer = null;
   };
   const zero = () => {
     tx = ty = tp = cx = cy = cp = gx = gy = vx = vy = vp = sx = sy = 0;
     apply();
   };
-  const reset = () => {
-    endPetPackGaze();
-    if (selectedPetPack()) {
-      releasePetGazeSpring();
-      return;
-    }
+  const leaveZone = () => {
+    if (!tracking && !(selectedPetPack() && petPackState.gazeActive)) return;
+    tracking = false;
+    lastPointer = null;
+    if (returning) return;
+    returning = true;
+    // Do not let the 1s gaze timeout snap the body halfway through its return.
+    // The same spring owns the complete decay and then releases the gaze.
+    if (selectedPetPack() && petPackState.gazeActive) stopPetPackTimer();
     tx = 0;
     ty = 0;
     tp = 0;
     if (motionMedia.matches) {
+      endPetPackGaze();
       stop();
       zero();
+      returning = false;
       return;
     }
     schedule();
   };
+  const stopForContext = () => {
+    const active = tracking || returning || !!raf || (selectedPetPack() && petPackState.gazeActive);
+    tracking = returning = false;
+    lastPointer = null;
+    zone = null;
+    if (!active) return;
+    endPetPackGaze();
+    stop();
+    zero();
+  };
   const tick = (now) => {
     raf = 0;
-    if (motionMedia.matches || document.hidden) {
-      zero();
+    if (!contextActive()) {
+      stopForContext();
       return;
     }
     // Critically damped second-order spring for smooth, rounded turns
@@ -12959,6 +13384,10 @@ motionMedia.addEventListener('change', syncFlowLines);
       gy = ty;
       vx = vy = vp = 0;
       if (apply(now)) schedule();
+      else if (returning) {
+        returning = false;
+        if (selectedPetPack()) endPetPackGaze();
+      }
       return;
     }
     apply(now);
@@ -12968,20 +13397,42 @@ motionMedia.addEventListener('change', syncFlowLines);
     if (!raf && !motionMedia.matches && !document.hidden) raf = requestAnimationFrame(tick);
   };
   schedulePetGazeFrame = schedule;
+
+  const invalidateZone = () => {
+    zone = null;
+    if (tracking && lastPointer && !inZone(lastPointer)) leaveZone();
+  };
+  const sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(invalidateZone) : null;
+  for (const element of [shell, header, bots, list]) if (element) sizeObserver?.observe(element);
+  const observeHome = () => {
+    const next = list.querySelector(':scope > .pinned');
+    if (next === observedHome) return;
+    if (observedHome) sizeObserver?.unobserve(observedHome);
+    observedHome = next;
+    if (observedHome) sizeObserver?.observe(observedHome);
+    invalidateZone();
+  };
+  observeHome();
+  new MutationObserver(observeHome).observe(list, { childList: true });
+  new MutationObserver(() => {
+    if (!contextActive()) stopForContext();
+    else invalidateZone();
+  }).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-secondary', 'data-bento', 'data-navigating'],
+  });
+  list.addEventListener('scroll', invalidateZone, { passive: true });
+  window.addEventListener('resize', invalidateZone, { passive: true });
+
   document.addEventListener(
     'pointermove',
     (e) => {
-      if (motionMedia.matches || e.pointerType === 'touch' || document.hidden) return;
-      if (selectedPetPack() && !petPackVisibleNow()) {
-        stop();
-        zero();
+      if (!contextActive() || (selectedPetPack() && !petPackVisibleNow())) {
+        stopForContext();
         return;
       }
-      // Only react when cursor is at or above 主聊天 (pinned home row) / header zone
-      const zoneEl = list.querySelector('.pinned') || $('pixel-header');
-      const zoneBottom = zoneEl ? zoneEl.getBoundingClientRect().bottom + 6 : 160;
-      if (e.clientY > zoneBottom) {
-        reset();
+      if (e.pointerType === 'touch' || !inZone(e)) {
+        leaveZone();
         return;
       }
       const r = robot.getBoundingClientRect();
@@ -13007,22 +13458,23 @@ motionMedia.addEventListener('change', syncFlowLines);
         // Sleeping/click-action pets do not run an invisible spring.
         if (!petPackState.gazeActive) return;
       }
+      returning = false;
+      tracking = true;
+      lastPointer = { clientX: e.clientX, clientY: e.clientY };
       schedule();
     },
     { passive: true },
   );
-  document.addEventListener('pointerleave', reset, { passive: true });
-  window.addEventListener('blur', reset, { passive: true });
+  document.addEventListener('pointerleave', leaveZone, { passive: true });
+  window.addEventListener('blur', leaveZone, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      stop();
-      zero();
+      stopForContext();
     }
   });
   motionMedia.addEventListener?.('change', () => {
     if (motionMedia.matches) {
-      stop();
-      zero();
+      stopForContext();
     }
   });
 })();

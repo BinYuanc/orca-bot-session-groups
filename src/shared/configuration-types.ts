@@ -29,6 +29,7 @@ export type Group = {
   pinned?: boolean
   sort?: 'recent' | 'name' | 'manual'
 }
+export type ChatMeta = { chat: string; alias?: string; color?: string; pinned?: true }
 export type State = {
   rev: number
   groups: Group[]
@@ -37,6 +38,7 @@ export type State = {
   hidden: string[]
   order: string[]
   icons: { chat: string; icon: string }[]
+  chatMeta: ChatMeta[]
 }
 export type Slot = { slot: number; bot: string; chat: string }
 export type Root = {

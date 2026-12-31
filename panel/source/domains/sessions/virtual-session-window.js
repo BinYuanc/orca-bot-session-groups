@@ -16,10 +16,20 @@ function virtualSessionStride() {
     parseFloat(style.getPropertyValue('--virtual-row-gap'))
   );
 }
-function registerVirtualSessionGroup(wrap, head, g, rows, groups) {
+function registerVirtualSessionGroup(wrap, head, g, rows, groups, pinnedCount = sessionPinnedPrefix(rows)) {
   wrap.dataset.virtual = 'true';
   wrap.dataset.logicalRows = String(rows.length);
-  const group = { wrap, head, g, rows, groups, nodes: new Map(), spacers: new Map(), signature: '' };
+  const group = {
+    wrap,
+    head,
+    g,
+    rows,
+    groups,
+    pinnedCount,
+    nodes: new Map(),
+    spacers: new Map(),
+    signature: '',
+  };
   virtualSessionGroups.set(wrap, group);
   rows.forEach((row, i) => virtualSessionTargets.set(row.id, { group, index: i }));
   materializeVirtualSessionRows(group, [], virtualSessionStride());
@@ -28,7 +38,7 @@ function materializeVirtualSessionRows(group, indices, stride) {
   const signature = stride + ':' + indices.join(',');
   if (group.signature === signature) return false;
   group.signature = signature;
-  const { wrap, head, nodes, spacers, rows, g, groups } = group;
+  const { wrap, head, nodes, spacers, rows, g, groups, pinnedCount } = group;
   const needed = new Set(indices);
   for (const [i, node] of nodes) {
     if (!needed.has(i)) {
@@ -36,7 +46,8 @@ function materializeVirtualSessionRows(group, indices, stride) {
       nodes.delete(i);
     }
   }
-  const ordered = [], gaps = new Set();
+  const ordered = [],
+    gaps = new Set();
   function gap(from, end) {
     if (end <= from) return;
     const key = from + ':' + end;
@@ -55,7 +66,7 @@ function materializeVirtualSessionRows(group, indices, stride) {
     gap(cursor, i);
     let node = nodes.get(i);
     if (!node) {
-      node = drawRow(document.createDocumentFragment(), g, rows[i], i, rows.length, groups);
+      node = drawRow(document.createDocumentFragment(), g, rows[i], i, rows.length, groups, pinnedCount);
       node.dataset.virtualIndex = String(i);
       nodes.set(i, node);
     }
@@ -79,8 +90,10 @@ function materializeVirtualSessionRows(group, indices, stride) {
 }
 function syncVirtualSessionWindows(redrawFlow = true, duringSort = false) {
   if (!virtualSessionGroups.size || (sortDrag && !duringSort)) return false;
-  const viewport = list.getBoundingClientRect(), stride = virtualSessionStride();
-  const top = viewport.top, bottom = viewport.bottom;
+  const viewport = list.getBoundingClientRect(),
+    stride = virtualSessionStride();
+  const top = viewport.top,
+    bottom = viewport.bottom;
   if (!(stride > 0) || bottom <= top) return false;
   const focused = document.activeElement?.closest('.row[data-virtual-index]');
   const trigger = (groupMenu?.trigger || choice?.trigger)?.closest('.row[data-virtual-index]');
@@ -91,7 +104,8 @@ function syncVirtualSessionWindows(redrawFlow = true, duringSort = false) {
   }));
   let changed = false;
   for (const { group, origin } of regions) {
-    const { wrap, rows } = group, n = rows.length;
+    const { wrap, rows } = group,
+      n = rows.length;
     const lo = Math.max(0, Math.min(n, Math.floor((top - origin) / stride) - virtualSessionOverscan));
     const hi = Math.max(0, Math.min(n, Math.ceil((bottom - origin) / stride) + virtualSessionOverscan));
     const indices = new Set();
@@ -104,7 +118,14 @@ function syncVirtualSessionWindows(redrawFlow = true, duringSort = false) {
       const source = virtualSessionTargets.get(drag.chat);
       if (source?.group === group) indices.add(source.index);
     }
-    if (materializeVirtualSessionRows(group, [...indices].sort((a, b) => a - b), stride)) changed = true;
+    if (
+      materializeVirtualSessionRows(
+        group,
+        [...indices].sort((a, b) => a - b),
+        stride,
+      )
+    )
+      changed = true;
   }
   if (changed && redrawFlow && !sortDrag) syncFlowLines();
   return changed;
@@ -120,11 +141,14 @@ function locateSessionRow(chat, offset = 0) {
   const virtual = virtualSessionTargets.get(chat);
   if (virtual && !virtual.group.nodes.has(virtual.index)) {
     const start = virtual.group.head.getBoundingClientRect().bottom;
-    list.scrollTop += start - list.getBoundingClientRect().top + virtual.index * virtualSessionStride() - offset;
+    list.scrollTop +=
+      start - list.getBoundingClientRect().top + virtual.index * virtualSessionStride() - offset;
     syncVirtualSessionWindows();
   }
-  return virtual?.group.nodes.get(virtual.index) ||
-    [...list.querySelectorAll('.row[data-chat]')].find((row) => row.dataset.chat === chat);
+  return (
+    virtual?.group.nodes.get(virtual.index) ||
+    [...list.querySelectorAll('.row[data-chat]')].find((row) => row.dataset.chat === chat)
+  );
 }
 function virtualSessionGroup(wrap) {
   return virtualSessionGroups.get(wrap);
@@ -133,7 +157,8 @@ list.addEventListener('focusin', scheduleVirtualSessionWindows);
 // Tab from a retained offscreen row must not skip the unmounted sessions in between.
 list.addEventListener('keydown', (e) => {
   if (e.key !== 'Tab' || e.defaultPrevented || busy || sortDrag) return;
-  const row = e.target.closest('.row[data-virtual-index]'), group = row && virtualSessionGroup(row.parentElement);
+  const row = e.target.closest('.row[data-virtual-index]'),
+    group = row && virtualSessionGroup(row.parentElement);
   if (!group) return;
   const index = Number(row.dataset.virtualIndex),
     adjacent = index + (e.shiftKey ? -1 : 1),

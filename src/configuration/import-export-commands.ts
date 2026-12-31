@@ -7,7 +7,7 @@ import {
   type State
 } from '../shared/configuration-types.ts'
 import { bad, exact, uniq, arg } from '../shared/value-validation.ts'
-import { stateOf } from '../domain-model/group-state-schema.ts'
+import { stateOf, chatMetaIndex, ordinaryChatIds } from '../domain-model/group-state-schema.ts'
 import { iconLabel } from '../domain-model/appearance-assets.ts'
 import { AVATAR_KEYS, samePref } from '../domain-model/preference-schema.ts'
 import { validSlots } from '../domain-model/numbered-slot-schema.ts'
@@ -68,6 +68,7 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
       oldHidden = 0,
       changedBots = 0
     const result = [],
+      inheritedMetaBots: string[] = [],
       details: Obj[] = []
     let detailCount = 0
     const detail = (x: Obj) => {
@@ -92,6 +93,14 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
       ])
         if (!allowed.has(id)) bad('存在未知、已关闭或主聊天 ID，未导入任何配置')
       const old = await getState(r, e.bot)
+      if (!Object.hasOwn(e.state, 'chatMeta')) {
+        s.chatMeta = old.chatMeta
+        inheritedMetaBots.push(e.bot)
+      } else if (s.chatMeta.length) {
+        const ordinary = ordinaryChatIds(cs)
+        if (s.chatMeta.some((m) => !ordinary.has(m.chat)))
+          bad('存在未知、已关闭或主聊天个性设置 ID，未导入任何配置')
+      }
       oldGroups += old.groups.length
       oldLinks += old.links.length
       oldHidden += old.hidden.length
@@ -142,7 +151,9 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
           oldHiddenIds = new Set(old.hidden),
           newHiddenIds = new Set(s.hidden),
           oldIcons = new Map(old.icons.map((i) => [i.chat, i.icon])),
-          newIcons = new Map(s.icons.map((i) => [i.chat, i.icon]))
+          newIcons = new Map(s.icons.map((i) => [i.chat, i.icon])),
+          oldMeta = chatMetaIndex(old),
+          newMeta = chatMetaIndex(s)
         for (const c of cs.filter((c) => !c.home)) {
           const before = prior.get(ol.get(c.id) ?? '')?.name ?? '未分组',
             after = next.get(nl.get(c.id) ?? '')?.name ?? '未分组'
@@ -167,6 +178,32 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
               label: c.title,
               before: iconLabel(oi),
               after: iconLabel(ni)
+            })
+          const om = oldMeta.get(c.id),
+            nm = newMeta.get(c.id)
+          if (om?.alias !== nm?.alias)
+            detail({
+              bot,
+              kind: '会话别名',
+              label: c.title,
+              before: om?.alias ?? c.title,
+              after: nm?.alias ?? c.title
+            })
+          if (om?.color !== nm?.color)
+            detail({
+              bot,
+              kind: '会话颜色',
+              label: c.title,
+              before: om?.color ?? '跟随分组',
+              after: nm?.color ?? '跟随分组'
+            })
+          if (Boolean(om?.pinned) !== Boolean(nm?.pinned))
+            detail({
+              bot,
+              kind: '会话置顶',
+              label: c.title,
+              before: om?.pinned ? '置顶' : '普通',
+              after: nm?.pinned ? '置顶' : '普通'
             })
         }
         if (
@@ -242,7 +279,7 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
       }
     }
     return {
-      config: { preferences: p, bots: result, slots },
+      config: { preferences: p, bots: result, slots, inheritedMetaBots },
       summary: {
         bots: result.length,
         groups,
@@ -252,7 +289,9 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
         oldLinks,
         oldHidden,
         changedBots,
-        settings: (Object.keys(defaults) as (keyof Prefs)[]).some((k) => !samePref(r.prefs[k], p[k])),
+        settings: (Object.keys(defaults) as (keyof Prefs)[]).some(
+          (k) => !samePref(r.prefs[k], p[k])
+        ),
         details,
         detailCount
       },
@@ -274,9 +313,10 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
             skippedBots++
             continue
           }
-          const live = new Set((await rows(bot)).filter((c) => !c.home).map((c) => c.id)),
-            filter = <T>(a: T[], id: (v: T) => string) => {
-              const b = a.filter((x) => live.has(id(x)))
+          const chats = await rows(bot),
+            live = new Set(chats.filter((c) => !c.home).map((c) => c.id)),
+            filter = <T>(a: T[], id: (v: T) => string, allowed = live) => {
+              const b = a.filter((x) => allowed.has(id(x)))
               skippedReferences += a.length - b.length
               return b
             }
@@ -287,7 +327,8 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
               links: filter(s.links, (l) => l.chat),
               hidden: filter(s.hidden, (x) => x),
               order: filter(s.order, (x) => x),
-              icons: filter(s.icons, (x) => x.chat)
+              icons: filter(s.icons, (x) => x.chat),
+              chatMeta: filter(s.chatMeta, (x) => x.chat, ordinaryChatIds(chats))
             }
           })
         }
@@ -332,6 +373,7 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
           store.importDraft = null
           bad('配置已变化，请重新预览')
         }
+        const inheritedMetaBots = new Set(d.config.inheritedMetaBots)
         for (const x of d.config.bots) {
           const cs = await rows(x.bot),
             allowed = new Set(cs.filter((c) => !c.home).map((c) => c.id))
@@ -345,6 +387,13 @@ export function createConfigTransferCommands(store: PluginStateStore, directory:
               store.importDraft = null
               bad('会话列表已变化，请重新预览')
             }
+          if (!inheritedMetaBots.has(x.bot) && x.state.chatMeta.length) {
+            const ordinary = ordinaryChatIds(cs)
+            if (x.state.chatMeta.some((m: any) => !ordinary.has(m.chat))) {
+              store.importDraft = null
+              bad('会话列表已变化，请重新预览')
+            }
+          }
           const old = await getState(r, x.bot)
           writeState(r, x.bot, { ...x.state, rev: old.rev + 1 })
         }

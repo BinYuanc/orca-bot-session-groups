@@ -37,11 +37,7 @@ function settingsPage() {
       '‹ 返回',
       () => {
         if (settingsMode === 'main') {
-          guardedExit(() => {
-            settingsMode = '';
-            settingsDraft = { ...prefs };
-            draw();
-          });
+          guardedExit(exitSettingsToPreviousView);
         } else {
           const leavingFlow = settingsMode === 'flow';
           guardedExit(

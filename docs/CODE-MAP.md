@@ -23,6 +23,12 @@
 
 前端与后端域都是项目根目录下的独立树。例如 `panel/source/domains/pet/mini-orb.html`、`src/domain-model/appearance-assets.ts`。
 
+## 会话个性设置与 MCP 管理
+
+- `src/domain-model/group-state-schema.ts`：统一 `chatMeta` 校验与展示投影；`src/groups/session-group-commands.ts`：面板与 MCP 复用的唯一变更逻辑，包括组内置顶边界。
+- `panel/source/domains/sessions/session-metadata.js`：各界面统一会话显示名、颜色和置顶读取。原生 `title` 与精确ID始终保留。
+- `mcp/stdio.cjs` → `src/mcp-bridge/proposal-transaction-commands.ts`：严格参数白名单、真实ID、同Bot原子提案/确认/撤销，调用共享分组/会话变更逻辑。
+
 ## 会话极限渲染与工坊入口
 
 - 长列表挂载：`panel/source/domains/sessions/virtual-session-window.js` + CSS；逻辑列表继续由分组域计算，完整排序仍使用 `groups/drag-reorder-groups-and-sessions.js`。

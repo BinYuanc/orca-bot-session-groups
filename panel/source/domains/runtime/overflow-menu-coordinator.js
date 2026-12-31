@@ -9,8 +9,25 @@ function closeGroupMenu(restore = true) {
     if (restore) old.trigger.focus();
   }
 }
+// Non-modal menus exist inside this document only. Closing on a genuine outside
+// pointer/click never captures the intended action of another control.
+function dismissOverflowOnOutside(event) {
+  if (!groupMenu || !(event.target instanceof Node)) return;
+  const overlay = document.getElementById('group-menu-overlay');
+  const popup = overlay?.firstElementChild;
+  if (popup?.contains(event.target) || groupMenu.trigger?.contains(event.target)) return;
+  closeGroupMenu(false);
+}
+document.addEventListener('pointerdown', dismissOverflowOnOutside, true);
+document.addEventListener('click', dismissOverflowOnOutside, true);
+
 function openMenuSurface(kind, label, ev, anchor) {
   if (busy) return null;
+  // The trigger itself toggles the same menu (including native keyboard clicks).
+  if (ev?.type === 'click' && groupMenu?.kind === kind && groupMenu.trigger === anchor) {
+    closeGroupMenu(false);
+    return null;
+  }
   closeGroupMenu(false);
   runtimePorts.closeChoice(false);
   menu = kind;
@@ -23,9 +40,6 @@ function openMenuSurface(kind, label, ev, anchor) {
   anchor?.setAttribute('aria-expanded', 'true');
   const overlay = tag('div', 'group-menu-overlay');
   overlay.id = 'group-menu-overlay';
-  overlay.addEventListener('click', (e) => {
-    if (groupMenu === context && e.target === overlay) closeGroupMenu();
-  });
   const box = tag('div', 'group-context-menu overflow-menu');
   box.dataset.kind = kind;
   box.setAttribute('role', 'menu');

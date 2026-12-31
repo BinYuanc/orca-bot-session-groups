@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto'
-import type { Obj } from '../shared/configuration-types.ts'
+import type { Obj, ChatMeta } from '../shared/configuration-types.ts'
+import { chatMetaIndex, chatPresentation } from '../domain-model/group-state-schema.ts'
 import { arg, bad, exact, uniq } from '../shared/value-validation.ts'
 import type { PluginStateStore } from '../storage/plugin-state-store.ts'
 import type { SessionDirectory } from '../orca-client/local-session-directory.ts'
@@ -87,11 +88,24 @@ export function createSessionStatusService(store: PluginStateStore, directory: S
       slotMap = new Map(config.slots.map((s) => [dismissKey(s.bot, s.chat), s.slot]))
     for (const b of result.bots) {
       let hidden: Set<string> | null = null
+      let metadata: Map<string, ChatMeta> | undefined
       try {
-        hidden = new Set((await getState(config, b.bot)).hidden)
+        const state = await getState(config, b.bot)
+        hidden = new Set(state.hidden)
+        metadata = state.chatMeta.length ? chatMetaIndex(state) : undefined
       } catch {}
       for (const c of b.chats) {
         c.hidden = hidden ? hidden.has(c.id) : null
+        const meta = c.home ? undefined : metadata?.get(c.id)
+        if (meta) {
+          const presentation = chatPresentation(c, meta)
+          if (meta.alias !== undefined) {
+            c.alias = presentation.alias
+            c.displayTitle = presentation.displayTitle
+          }
+          if (meta.color !== undefined) c.color = presentation.color
+          if (meta.pinned) c.pinned = true
+        }
         c.slot = slotMap.get(dismissKey(b.bot, c.id)) ?? null
         const k = dismissKey(b.bot, c.id),
           d = index.get(k)

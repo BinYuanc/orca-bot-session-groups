@@ -6,6 +6,16 @@ function closeChoice(restore = true) {
 }
 function openChoice(kind, target, ev) {
   if (busy || !view) return;
+  const colorMode = kind === 'groupColor' || kind === 'chatColor',
+    aliasMode = kind === 'chatAlias',
+    choiceLabel = {
+      groupColor: '分组颜色',
+      groupIcon: '分组图标',
+      avatar: '机器人形象',
+      chatColor: '会话颜色',
+      chatAlias: '重命名会话显示名',
+      chatIcon: '会话图标',
+    }[kind];
   closeGroupMenu(false);
   closeChoice(false);
   const trigger = ev?.currentTarget || document.activeElement,
@@ -42,30 +52,11 @@ function openChoice(kind, target, ev) {
     };
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
-  box.setAttribute(
-    'aria-label',
-    kind === 'groupColor'
-      ? '分组颜色'
-      : kind === 'groupIcon'
-        ? '分组图标'
-        : kind === 'avatar'
-          ? '机器人形象'
-          : '会话图标',
-  );
+  box.setAttribute('aria-label', choiceLabel);
   box.tabIndex = -1;
   const head = tag('div', 'choice-head');
   head.append(
-    tag(
-      'strong',
-      '',
-      kind === 'groupColor'
-        ? '分组颜色'
-        : kind === 'groupIcon'
-          ? '分组图标'
-          : kind === 'avatar'
-            ? '机器人形象'
-            : '会话图标',
-    ),
+    tag('strong', '', choiceLabel),
     btn(
       '×',
       () => {
@@ -76,33 +67,35 @@ function openChoice(kind, target, ev) {
     ),
   );
   box.append(head, tag('div', 'choice-target', target.name || target.title || ''));
-  const grid = tag('div', kind === 'groupColor' ? 'choice-grid color-grid' : 'choice-grid icon-grid'),
-    value =
-      kind === 'groupColor'
-        ? target.color || 'auto'
-        : kind === 'groupIcon'
-          ? (target.icon ?? 'folder')
-          : target.icon || '';
+  const grid = tag('div', colorMode ? 'choice-grid color-grid' : 'choice-grid icon-grid'),
+    value = colorMode
+      ? target.color || 'auto'
+      : kind === 'groupIcon'
+        ? (target.icon ?? 'folder')
+        : target.icon || '';
   const save = (v) => {
     if (!live()) return;
     closeChoice(false);
     if (kind === 'avatar') saveAvatar(target.key, v);
     else if (kind === 'chatIcon') change('chatIcon', null, { chat: target.id, icon: v });
+    else if (kind === 'chatColor')
+      change('setChatColor', null, { chat: target.id, color: v === 'auto' ? null : v });
+    else if (aliasMode) change('setChatAlias', null, { chat: target.id, alias: v });
     else
       change('style', target.id, {
         color: kind === 'groupColor' ? v : target.color || 'auto',
         icon: kind === 'groupIcon' ? v : (target.icon ?? 'folder'),
       });
   };
-  if (kind === 'groupColor') {
+  if (colorMode) {
     renderColorSwatches(grid, {
-      labels: colorNames,
-      selected: value,
+      labels: kind === 'chatColor' ? { ...colorNames, auto: '跟随分组' } : colorNames,
+      selected: kind === 'chatColor' && target.color === 'auto' ? '' : value,
       createButton: btn,
       onSelect: save,
       variant: 'picker',
     });
-  } else {
+  } else if (!aliasMode) {
     for (const k of ['', ...Object.keys(iconNames)]) {
       const label = k ? iconNames[k] : '无图标',
         item = btn('', () => save(k), 'choice-option', label);
@@ -116,8 +109,57 @@ function openChoice(kind, target, ev) {
       grid.append(item);
     }
   }
-  if (!ev?.customOnly && kind !== 'avatar') box.append(grid);
-  if (kind === 'groupColor') {
+  if (!ev?.customOnly && kind !== 'avatar' && !aliasMode) box.append(grid);
+  if (aliasMode) {
+    const area = tag('div', 'session-alias-editor'),
+      original = tag('p', 'session-alias-original', '原名：' + (target.originalTitle || '')),
+      input = tag('input', 'session-alias-input'),
+      error = tag('span', 'custom-error'),
+      controls = tag('div', 'session-alias-controls');
+    input.type = 'text';
+    input.value = target.alias || target.originalTitle || '';
+    input.placeholder = '输入显示名';
+    input.maxLength = 60;
+    input.setAttribute('aria-label', '会话显示名');
+    const apply = btn(
+      '保存',
+      () => {
+        if (live() && !apply.disabled) {
+          const next = input.value.trim();
+          save(next && next !== target.originalTitle ? next : null);
+        }
+      },
+      'custom-apply',
+      '保存显示名',
+    );
+    const restore = btn('恢复原名', () => save(null), 'user-icon-entry');
+    restore.disabled = !target.alias;
+    const update = () => {
+      const next = input.value.trim();
+      const valid = next.length <= 60 && !/[\x00-\x1f\x7f]/.test(input.value);
+      error.textContent = valid ? '' : '显示名最多60个字符';
+      input.setAttribute('aria-invalid', String(!valid));
+      apply.disabled =
+        !valid || next === (target.alias || target.originalTitle || '') || (!target.alias && !next);
+    };
+    input.oninput = update;
+    input.onkeydown = (e) => {
+      if (e.key === 'Enter' && !apply.disabled) {
+        e.preventDefault();
+        apply.click();
+      }
+    };
+    area.append(
+      original,
+      tag('p', 'session-alias-help', '仅改变插件中的显示名，不修改 Orca 原会话标题。'),
+      input,
+      error,
+    );
+    controls.append(restore, apply);
+    area.append(controls);
+    box.append(area);
+    update();
+  } else if (colorMode) {
     const custom = tag('div', 'custom-color'),
       title = tag('div', 'custom-title', customColor(value) ? '自定义颜色 · 当前' : '自定义颜色'),
       row = tag('div', 'custom-row'),
@@ -327,8 +369,10 @@ function openChoice(kind, target, ev) {
   });
   (ev?.customOnly
     ? box.querySelector('.custom-hex')
-    : box.querySelector('[aria-pressed=true]') ||
-      (kind === 'groupColor' && customColor(value) ? box.querySelector('.custom-hex') : null) ||
+    : box.querySelector('.session-alias-input') ||
+      box.querySelector('[aria-pressed=true]') ||
+      (colorMode && customColor(value) ? box.querySelector('.custom-hex') : null) ||
       box.querySelector('button')
   )?.focus();
+  if (aliasMode) box.querySelector('.session-alias-input')?.select();
 }

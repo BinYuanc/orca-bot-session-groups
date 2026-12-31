@@ -1,4 +1,5 @@
-import type { Obj } from '../shared/configuration-types.ts'
+import type { Obj, ChatMeta } from '../shared/configuration-types.ts'
+import { chatMetaIndex, chatPresentation } from '../domain-model/group-state-schema.ts'
 import type { SessionDirectory, Chat } from '../orca-client/local-session-directory.ts'
 import type { PluginStateStore } from '../storage/plugin-state-store.ts'
 import { validSlots } from '../domain-model/numbered-slot-schema.ts'
@@ -16,7 +17,10 @@ export function createNumberedSessionCommands(
       const r = await root()
       if (!r.slots.length) return { rev: r.rev, slots: [] }
       await directory.refreshBots()
-      const map = new Map<string, { chats: Chat[]; hidden: Set<string>; verified: boolean }>(),
+      const map = new Map<
+          string,
+          { chats: Chat[]; hidden: Set<string>; metadata: Map<string, ChatMeta>; verified: boolean }
+        >(),
         targets = [...new Set(r.slots.map((s) => s.bot))]
       let cursor = 0
       const deadline = Date.now() + 15000
@@ -27,7 +31,12 @@ export function createNumberedSessionCommands(
           try {
             const cs = await rows(id),
               h = await getState(r, id)
-            map.set(id, { chats: cs, hidden: new Set(h.hidden), verified: true })
+            map.set(id, {
+              chats: cs,
+              hidden: new Set(h.hidden),
+              metadata: chatMetaIndex(h),
+              verified: true
+            })
           } catch {}
         }
       }
@@ -41,6 +50,7 @@ export function createNumberedSessionCommands(
             ...s,
             available: !!c,
             title: c?.title ?? null,
+            ...chatPresentation(c, b?.metadata.get(s.chat)),
             botName: directory.botNames().get(s.bot) ?? null,
             hidden: c ? b!.hidden.has(s.chat) : null,
             verified: !!b?.verified

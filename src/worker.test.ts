@@ -362,3 +362,70 @@ test('flow remains atomic under concurrent edits and full backup round trip',asy
   assert.deepEqual((await a.settings()).flow,{...baseFlow,colorMode:'custom',color:'#ABCDEF'})
   const cold=makeApi(f.storage,f.run);assert.deepEqual((await cold.settings()).flow,(await a.settings()).flow)
 })
+
+test('chat personalization and group color use one local state; native title, move, hide and restart are preserved', async () => {
+  const {f,a}=await fresh()
+  const original=(await a.view({bot:'A'})).chats.find(c=>c.id==='x2')!.title
+  let s=await a.change({bot:'A',rev:0,op:'create',name:'Work'}),group=s.groups[0].id
+  s=await a.change({bot:'A',rev:s.rev,op:'style',group,icon:'star',color:'gray'})
+  s=await a.change({bot:'A',rev:s.rev,op:'setGroupColor',group,color:'#a0b1c2'})
+  assert.equal(s.groups[0].color,'#A0B1C2');assert.equal(s.groups[0].icon,'star')
+  s=await a.change({bot:'A',rev:s.rev,op:'setChatAlias',chat:'x2',alias:'  Focus  '})
+  s=await a.change({bot:'A',rev:s.rev,op:'setChatColor',chat:'x2',color:'#abcdef'})
+  s=await a.change({bot:'A',rev:s.rev,op:'setChatPinned',chat:'x2',pinned:true})
+  assert.deepEqual(s.chatMeta,[{chat:'x2',alias:'Focus',color:'#ABCDEF',pinned:true}])
+  const before=structuredClone(f.raw);const same=await a.change({bot:'A',rev:s.rev,op:'setChatColor',chat:'x2',color:'#abcdef'})
+  assert.equal(same.rev,s.rev);assert.deepEqual(f.raw,before)
+  s=await a.change({bot:'A',rev:s.rev,op:'move',chat:'x2',group})
+  s=await a.change({bot:'A',rev:s.rev,op:'hide',chat:'x2'})
+  s=await a.change({bot:'A',rev:s.rev,op:'restore',chat:'x2'})
+  s=await a.change({bot:'A',rev:s.rev,op:'remove',group})
+  assert.deepEqual(s.chatMeta,[{chat:'x2',alias:'Focus',color:'#ABCDEF',pinned:true}])
+  const b=makeApi(f.storage,f.run);await b.bots();const restarted=await b.view({bot:'A'})
+  assert.equal(restarted.chats.find(c=>c.id==='x2')?.title,original);assert.deepEqual(restarted.state.chatMeta,s.chatMeta)
+  assert.deepEqual((await b.view({bot:'B'})).state.chatMeta,[])
+  s=await b.change({bot:'A',rev:s.rev,op:'setChatAlias',chat:'x2',alias:null})
+  s=await b.change({bot:'A',rev:s.rev,op:'setChatColor',chat:'x2',color:null})
+  assert.deepEqual(s.chatMeta,[{chat:'x2',pinned:true}])
+  s=await b.change({bot:'A',rev:s.rev,op:'setChatPinned',chat:'x2',pinned:false})
+  assert.deepEqual(s.chatMeta,[])
+  assert.ok(f.calls.every(c=>c[1]==='list'||c[1]==='chats'&&c[2]==='--bot'))
+})
+
+test('pinned chat segments are enforced in both manual ordering paths and survive regrouping',async()=>{
+  const {f,a}=await fresh();f.rows.alpha.push({id:'x4',title:'Fourth'},{id:'x5',title:'Fifth'})
+  const p=await a.settings();await a.saveSettings({basePreferences:p,preferences:{...p,chatSort:'manual'}})
+  let s=await a.change({bot:'A',rev:0,op:'setChatPinned',chat:'x3',pinned:true})
+  s=await a.change({bot:'A',rev:s.rev,op:'setChatPinned',chat:'x4',pinned:true})
+  const raw=structuredClone(f.raw)
+  await assert.rejects(a.change({bot:'A',rev:s.rev,op:'reorderChatsExact',group:null,chats:['x2','x3','x4','x5']}))
+  await assert.rejects(a.change({bot:'A',rev:s.rev,op:'reorderChat',group:null,chat:'x2',direction:'up'}))
+  assert.deepEqual(f.raw,raw)
+  s=await a.change({bot:'A',rev:s.rev,op:'reorderChatsExact',group:null,chats:['x4','x3','x5','x2']})
+  assert.deepEqual(s.order,['x4','x3','x5','x2'])
+  s=await a.change({bot:'A',rev:s.rev,op:'reorderChat',group:null,chat:'x3',direction:'up'})
+  assert.deepEqual(s.order,['x3','x4','x5','x2'])
+  s=await a.change({bot:'A',rev:s.rev,op:'create',name:'Second group'})
+  s=await a.change({bot:'A',rev:s.rev,op:'batchMove',group:s.groups[0].id,chats:['x3','x5']})
+  assert.ok(s.chatMeta.find(m=>m.chat==='x3')?.pinned)
+  await assert.rejects(a.change({bot:'A',rev:s.rev,op:'reorderChatsExact',group:s.groups[0].id,chats:['x5','x3']}))
+})
+
+test('chat metadata backups distinguish missing field from explicit clear and reject unauthorized or malformed records',async()=>{
+  const {f,a}=await fresh();let s=await a.change({bot:'A',rev:0,op:'setChatAlias',chat:'x2',alias:'Focus'})
+  s=await a.change({bot:'A',rev:s.rev,op:'setChatPinned',chat:'x2',pinned:true})
+  const before=structuredClone(f.raw)
+  for(const chat of ['x1','y1','closed','unknown'])for(const op of [{op:'setChatAlias',alias:'bad'},{op:'setChatColor',color:'#ABCDEF'},{op:'setChatPinned',pinned:true}])await assert.rejects(a.change({bot:'A',rev:s.rev,chat,...op}))
+  for(const invalid of [{op:'setChatAlias',alias:'  '},{op:'setChatAlias',alias:'a'.repeat(61)},{op:'setChatAlias',alias:'a\u0000b'},{op:'setChatColor',color:'#fff'},{op:'setChatColor',color:'https://x'},{op:'setChatPinned',pinned:'true'}])await assert.rejects(a.change({bot:'A',rev:s.rev,chat:'x2',...invalid}))
+  assert.deepEqual(f.raw,before)
+  const backup=await a.exportConfig();const old=structuredClone(backup);delete (old.bots.find(b=>b.bot==='A')!.state as any).chatMeta
+  const legacyPreview=await a.previewImport({text:JSON.stringify(old)})
+  await a.applyImport({token:legacyPreview.token});assert.deepEqual((await a.view({bot:'A'})).state.chatMeta,s.chatMeta)
+  const malicious=[null,[{chat:'x1',alias:'bad'}],[{chat:'y1',color:'none'}],[{chat:'closed',pinned:true}],[{chat:'x2',pinned:false}],[{chat:'x2'}],[{chat:'x2',alias:'good'},{chat:'x2',alias:'duplicate'}],[{chat:'x2',alias:'bad',extra:true}]]
+  for(const value of malicious){const bad=structuredClone(backup);(bad.bots.find(b=>b.bot==='A')!.state as any).chatMeta=value;const raw=structuredClone(f.raw);await assert.rejects(a.previewImport({text:JSON.stringify(bad)}));assert.deepEqual(f.raw,raw)}
+  const blank=structuredClone(backup);blank.bots.find(b=>b.bot==='A')!.state.chatMeta=[]
+  const clear=await a.previewImport({text:JSON.stringify(blank)});assert.ok(clear.details.some(d=>d.kind==='\u4f1a\u8bdd\u522b\u540d'));assert.ok(clear.details.some(d=>d.kind==='\u4f1a\u8bdd\u7f6e\u9876'))
+  await a.applyImport({token:clear.token});assert.deepEqual((await a.view({bot:'A'})).state.chatMeta,[])
+  const next=await a.previewImport({text:JSON.stringify(backup)});f.rows.alpha.find(c=>c.id==='x2')!.closed=true
+  const raw=structuredClone(f.raw);await assert.rejects(a.applyImport({token:next.token}));assert.deepEqual(f.raw,raw)
+})

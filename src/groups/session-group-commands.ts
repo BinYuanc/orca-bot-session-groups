@@ -1,20 +1,23 @@
 import { randomUUID } from 'node:crypto'
-import type { State, Root, Obj } from '../shared/configuration-types.ts'
+import type { State, Root, Obj, ChatMeta } from '../shared/configuration-types.ts'
 import type { SessionDirectory, Chat } from '../orca-client/local-session-directory.ts'
 import type { PluginStateStore } from '../storage/plugin-state-store.ts'
 import { bad, strings } from '../shared/value-validation.ts'
 import { iconValid, colorOf, colorValid } from '../domain-model/appearance-assets.ts'
-import { nameOf, partition } from '../domain-model/group-state-schema.ts'
+import { aliasOf, nameOf, partition } from '../domain-model/group-state-schema.ts'
 
 const recent = (a: Chat, b: Chat) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0)
+const pinnedIds = (s: State) => new Set(s.chatMeta.filter((m) => m.pinned).map((m) => m.chat))
 const visibleOrder = (rows: Chat[], s: State, group: string | null) => {
   const at = new Map(s.order.map((id, i) => [id, i])),
     map = new Map(s.links.map((x) => [x.chat, x.group])),
-    hidden = new Set(s.hidden)
+    hidden = new Set(s.hidden),
+    pinned = pinnedIds(s)
   return rows
     .filter((c) => !c.home && !hidden.has(c.id) && (map.get(c.id) ?? null) === group)
     .sort(
       (a, b) =>
+        Number(pinned.has(b.id)) - Number(pinned.has(a.id)) ||
         (at.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (at.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
         recent(a, b)
     )
@@ -50,6 +53,11 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
       if (!colorValid(p.color) || (p.icon !== '' && !iconValid(p.icon))) bad('颜色或图标无效')
       g.color = colorOf(p.color)
       g.icon = p.icon
+    } else if (p.op === 'setGroupColor' && g) {
+      if (!colorValid(p.color)) bad('分组颜色无效')
+      const color = colorOf(p.color)
+      if (g.color === color) return false
+      g.color = color
     } else if (p.op === 'setGroupPinned' && g) {
       if (typeof p.pinned !== 'boolean') bad('置顶值无效')
       if (!!g.pinned === p.pinned) return false
@@ -69,6 +77,37 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
       peers.splice(p.index, 0, g)
       let k = 0
       s.groups = s.groups.map((x) => (!!x.pinned === !!g.pinned ? peers[k++] : x))
+    } else if (['setChatAlias', 'setChatColor', 'setChatPinned'].includes(p.op)) {
+      // Identity scope and Home checks are shared by panel and bridge mutations.
+      await ensureMembers(p.bot, [p.chat])
+      checkOrd(p.bot, p.chat)
+      const index = s.chatMeta.findIndex((m) => m.chat === p.chat),
+        prior = s.chatMeta[index],
+        next: ChatMeta = { ...prior, chat: p.chat }
+      if (p.op === 'setChatAlias') {
+        if (p.alias === null) delete next.alias
+        else next.alias = aliasOf(p.alias)
+      } else if (p.op === 'setChatColor') {
+        if (p.color === null) delete next.color
+        else {
+          if (!colorValid(p.color)) bad('会话颜色无效')
+          next.color = colorOf(p.color)
+        }
+      } else {
+        if (typeof p.pinned !== 'boolean') bad('会话置顶值无效')
+        if (p.pinned) next.pinned = true
+        else delete next.pinned
+      }
+      if (
+        prior?.alias === next.alias &&
+        prior?.color === next.color &&
+        prior?.pinned === next.pinned
+      )
+        return false
+      if (next.alias === undefined && next.color === undefined && next.pinned === undefined)
+        s.chatMeta.splice(index, 1)
+      else if (index >= 0) s.chatMeta[index] = next
+      else s.chatMeta.push(next)
     } else if (p.op === 'chatIcon') {
       checkOrd(p.bot, p.chat)
       if (p.icon !== '' && !iconValid(p.icon)) bad('会话图标无效')
@@ -124,6 +163,9 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
         target = new Set(before)
       if (ids.length !== before.length || ids.some((id) => !target.has(id)))
         bad('组内会话列表已变化，请刷新后重试')
+      const pinned = pinnedIds(s)
+      if (ids.some((id, i) => pinned.has(id) !== pinned.has(before[i])))
+        bad('置顶与普通会话不能跨区排序')
       if (JSON.stringify(ids) === JSON.stringify(before)) return false
       let i = 0
       const order = s.order.map((id) => (target.has(id) ? ids[i++] : id))
@@ -149,6 +191,8 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
         i = a.indexOf(p.chat),
         j = i + (p.direction === 'up' ? -1 : 1)
       if (i < 0 || j < 0 || j >= a.length) bad('会话不在当前组或已到边界')
+      const pinned = pinnedIds(s)
+      if (pinned.has(a[i]) !== pinned.has(a[j])) bad('置顶与普通会话不能跨区排序')
       ;[a[i], a[j]] = [a[j], a[i]]
       const target = new Set(a)
       s.order = [...s.order.filter((x) => !target.has(x)), ...a]
@@ -161,7 +205,18 @@ export function createGroupCommands(store: PluginStateStore, directory: SessionD
       const r = await root(),
         s = await getState(r, p.bot)
       if (s.rev !== p.rev) bad('分组已在别处更新，请刷新后重试')
-      if (['chatIcon', 'hide', 'restore', 'move', 'reorderChat', 'batchMove', 'batchHide', 'batchRestore'].includes(p.op)) {
+      if (
+        [
+          'chatIcon',
+          'hide',
+          'restore',
+          'move',
+          'reorderChat',
+          'batchMove',
+          'batchHide',
+          'batchRestore'
+        ].includes(p.op)
+      ) {
         const ids = Array.isArray(p.chats) ? p.chats : p.chat !== undefined ? [p.chat] : []
         await ensureMembers(p.bot, ids)
       }

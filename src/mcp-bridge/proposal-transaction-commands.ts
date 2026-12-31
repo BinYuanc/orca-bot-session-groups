@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import type { Obj, State, Prefs } from '../shared/configuration-types.ts'
 import { bad, arg, uniq, exact, strings, isObj } from '../shared/value-validation.ts'
-import { stateOf } from '../domain-model/group-state-schema.ts'
+import { stateOf, chatMetaIndex, chatPresentation } from '../domain-model/group-state-schema.ts'
 import type { GroupCommands } from '../groups/session-group-commands.ts'
 import { AVATAR_KEYS, aboutText } from '../domain-model/preference-schema.ts'
 import type { SessionDirectory } from '../orca-client/local-session-directory.ts'
@@ -50,6 +50,14 @@ export function createProposalCommands(
       preview: Obj[] = []
     let changedState = false
     const label = (g: string | null) => s.groups.find((x) => x.id === g)?.name ?? '未分组'
+    const resolveGroup = (id: any) => {
+      if (!arg(id) || (id.startsWith('new:') && !refs.has(id))) bad('分组 ID 无效')
+      const g = s.groups.find((g) => g.id === (refs.get(id) ?? id))
+      if (!g) bad('目标分组不存在或不属于该 Bot')
+      return g
+    }
+    const colorLabel = (color: string | undefined) => ({auto:'自动',none:'无色',gray:'灰色'}[color ?? 'auto'] ?? color ?? '自动')
+    const pinLabel = (pinned: boolean | undefined) => pinned ? '已置顶' : '未置顶'
     const detail = (kind: string, label: string, before: any, after: any) =>
       preview.push({ kind, label, before, after })
     for (const op of p.operations) {
@@ -59,8 +67,7 @@ export function createProposalCommands(
           !exact(op, ['op', 'name', 'ref']) ||
           (op.ref !== undefined &&
             (!arg(op.ref) ||
-              !op.ref.startsWith('new:') ||
-              !op.ref.slice(4).trim() ||
+              !/^new:[A-Za-z0-9_-]{1,60}$/.test(op.ref) ||
               refs.has(op.ref)))
         )
           bad('分组创建参数无效')
@@ -77,8 +84,7 @@ export function createProposalCommands(
         let target: string | null = null
         if (moving) {
           if (op.group !== null && !arg(op.group)) bad('目标分组无效')
-          target = op.group === null ? null : (refs.get(op.group) ?? op.group)
-          if (target !== null && !s.groups.some((g) => g.id === target)) bad('目标分组不存在')
+          target = op.group === null ? null : resolveGroup(op.group).id
         }
         for (const id of ids) {
           const c = by.get(id)
@@ -98,6 +104,51 @@ export function createProposalCommands(
           chats: ids
         })
         changedState = true
+      } else if (['renameGroup', 'removeGroup', 'setGroupColor', 'setGroupPinned'].includes(op.op)) {
+        const field = op.op === 'renameGroup' ? 'name' : op.op === 'setGroupColor' ? 'color' :
+          op.op === 'setGroupPinned' ? 'pinned' : null
+        if (!exact(op, ['op', 'group', ...(field ? [field] : [])]) ||
+          (field !== null && !Object.hasOwn(op, field))) bad('分组操作参数无效')
+        const g = resolveGroup(op.group)
+        const beforeName = g.name,
+          beforeColor = g.color,
+          beforePinned = g.pinned,
+          remove = op.op === 'removeGroup',
+          count = remove ? s.links.filter((link) => link.group === g.id).length : 0
+        const changed = await mutate(r, s, {
+          bot: p.bot, op: op.op === 'renameGroup' ? 'rename' : remove ? 'remove' : op.op,
+          group: g.id, ...(field ? { [field]: op[field] } : {})
+        })
+        if (remove) {
+          detail(op.op, '解散分组：' + beforeName, '已关联 ' + count + ' 个会话',
+            '解散后全部 ' + count + ' 个会话移至未分组；会话保留、隐藏状态不变')
+        } else if (op.op === 'renameGroup') {
+          detail(op.op, '重命名分组：' + beforeName, beforeName, g.name)
+        } else if (op.op === 'setGroupColor') {
+          detail(op.op, '分组颜色：' + beforeName, colorLabel(beforeColor), colorLabel(g.color))
+        } else {
+          detail(op.op, '分组置顶：' + beforeName, pinLabel(beforePinned), pinLabel(g.pinned))
+        }
+        changedState = changedState || changed !== false
+      } else if (['setChatAlias', 'setChatColor', 'setChatPinned'].includes(op.op)) {
+        const field = op.op === 'setChatAlias' ? 'alias' : op.op === 'setChatColor' ? 'color' : 'pinned'
+        if (!exact(op, ['op', 'chat', field]) || !Object.hasOwn(op, field) || !arg(op.chat))
+          bad('会话操作参数无效')
+        const c = by.get(op.chat)
+        if (!c || c.home) bad('会话不存在、不属于此 Bot 或为主聊天')
+        const old = { ...s.chatMeta.find((m) => m.chat === c.id) }
+        const changed = await mutate(r, s, { bot: p.bot, op: op.op, chat: c.id, [field]: op[field] })
+        const next = s.chatMeta.find((m) => m.chat === c.id)
+        if (op.op === 'setChatAlias') {
+          detail(op.op, '会话显示名（仅插件）：' + c.title,
+            old.alias ?? c.title, next?.alias ?? c.title)
+        } else if (op.op === 'setChatColor') {
+          detail(op.op, '会话颜色：' + c.title,
+            old.color ?? '继承分组', next?.color ?? '继承分组')
+        } else {
+          detail(op.op, '组内置顶：' + c.title, pinLabel(old.pinned), pinLabel(next?.pinned))
+        }
+        changedState = changedState || changed !== false
       } else if (op.op === 'appearance') {
         if (
           !exact(op, ['op', 'patch']) ||
@@ -155,19 +206,25 @@ export function createProposalCommands(
             lastStatus && Date.now() - lastStatus.at <= 90000
               ? lastStatus.bots.find((x) => x.bot === p.bot)
               : null
-        const status = new Map((b?.chats ?? []).map((c) => [c.id, c.state]))
+        const status = new Map((b?.chats ?? []).map((c) => [c.id, c.state])),
+          links = new Map(s.links.map((l) => [l.chat, l.group])),
+          hidden = new Set(s.hidden),
+          meta = chatMetaIndex(s)
         return {
           revision: r.rev,
           bot: { id: p.bot, name: owner(p.bot) },
-          groups: s.groups.map((g) => ({ id: g.id, name: g.name })),
-          chats: cs.map((c) => ({
-            id: c.id,
-            title: c.title,
-            home: c.home,
-            group: c.home ? null : (s.links.find((l) => l.chat === c.id)?.group ?? null),
-            hidden: !c.home && s.hidden.includes(c.id),
-            status: status.get(c.id) ?? 'unknown'
-          })),
+          groups: s.groups.map((g) => ({ id: g.id, name: g.name, color: g.color ?? 'auto', pinned: !!g.pinned })),
+          chats: cs.map((c) => {
+            return {
+              id: c.id,
+              title: c.title,
+              ...chatPresentation(c, meta.get(c.id)),
+              home: c.home,
+              group: c.home ? null : (links.get(c.id) ?? null),
+              hidden: !c.home && hidden.has(c.id),
+              status: status.get(c.id) ?? 'unknown'
+            }
+          }),
           appearance: {
             title: r.prefs.aboutText,
             theme: r.prefs.theme,

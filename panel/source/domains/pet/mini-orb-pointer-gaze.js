@@ -1,6 +1,8 @@
 (function setupRobotGaze() {
   const robot = $('pixel-robot');
   if (!robot) return;
+  const header = $('pixel-header'),
+    shell = header?.closest('.shell');
   const body = robot.querySelector('.bot-body'),
     head = robot.querySelector('.bot-head'),
     eyes = robot.querySelector('.bot-eyes'),
@@ -23,7 +25,65 @@
     vp = 0,
     sx = 0,
     sy = 0,
-    raf = 0;
+    raf = 0,
+    tracking = false,
+    returning = false,
+    lastPointer = null,
+    zone = null,
+    observedHome = null;
+
+  const contextActive = () =>
+    !!view &&
+    !pendingBot &&
+    !bentoMode &&
+    !settingsMode &&
+    !hiddenMode &&
+    !jumpMode &&
+    !reminderMode &&
+    !aboutMode &&
+    !document.hidden &&
+    !motionMedia.matches &&
+    document.documentElement.dataset.secondary !== 'true' &&
+    document.documentElement.dataset.bento !== 'true' &&
+    document.documentElement.dataset.navigating !== 'true';
+
+  // Measure only when layout/scroll invalidates the cached rectangle, never
+  // from the spring frame. The red zone ends at the visible home wrapper.
+  const readZone = () => {
+    if (!header || !shell) return null;
+    const h = header.getBoundingClientRect(),
+      s = shell.getBoundingClientRect(),
+      tabs = bots?.getBoundingClientRect();
+    if (!(h.width > 0 && h.height > 0 && s.width > 0 && s.height > 0)) return null;
+    const top = Math.max(0, s.top, h.top),
+      left = Math.max(0, s.left),
+      right = Math.min(innerWidth, s.right);
+    let bottom = Math.min(innerHeight, s.bottom, Math.max(h.bottom, tabs?.height ? tabs.bottom : h.bottom));
+    const home = list.querySelector(':scope > .pinned');
+    if (home) {
+      const r = home.getBoundingClientRect(),
+        listRect = list.getBoundingClientRect();
+      const visible =
+        r.width > 0 &&
+        r.height > 0 &&
+        r.top >= listRect.top - 0.5 &&
+        r.bottom <= listRect.bottom + 0.5 &&
+        r.top >= top &&
+        r.bottom <= Math.min(innerHeight, s.bottom) + 0.5;
+      if (visible) bottom = Math.max(bottom, Math.min(r.bottom, innerHeight, s.bottom));
+    }
+    return { top, left, right, bottom };
+  };
+  const inZone = (point) => {
+    const z = zone || (zone = readZone());
+    return (
+      !!z &&
+      point.clientX >= z.left &&
+      point.clientX < z.right &&
+      point.clientY >= z.top &&
+      point.clientY < z.bottom
+    );
+  };
   const setShift = (el, x, y, rot = 0, isSvg = true) => {
     if (!el) return;
     if (isSvg)
@@ -126,31 +186,48 @@
   releasePetGazeSpring = () => {
     stop();
     tx = ty = tp = cx = cy = cp = gx = gy = vx = vy = vp = sx = sy = 0;
+    tracking = returning = false;
+    lastPointer = null;
   };
   const zero = () => {
     tx = ty = tp = cx = cy = cp = gx = gy = vx = vy = vp = sx = sy = 0;
     apply();
   };
-  const reset = () => {
-    endPetPackGaze();
-    if (selectedPetPack()) {
-      releasePetGazeSpring();
-      return;
-    }
+  const leaveZone = () => {
+    if (!tracking && !(selectedPetPack() && petPackState.gazeActive)) return;
+    tracking = false;
+    lastPointer = null;
+    if (returning) return;
+    returning = true;
+    // Do not let the 1s gaze timeout snap the body halfway through its return.
+    // The same spring owns the complete decay and then releases the gaze.
+    if (selectedPetPack() && petPackState.gazeActive) stopPetPackTimer();
     tx = 0;
     ty = 0;
     tp = 0;
     if (motionMedia.matches) {
+      endPetPackGaze();
       stop();
       zero();
+      returning = false;
       return;
     }
     schedule();
   };
+  const stopForContext = () => {
+    const active = tracking || returning || !!raf || (selectedPetPack() && petPackState.gazeActive);
+    tracking = returning = false;
+    lastPointer = null;
+    zone = null;
+    if (!active) return;
+    endPetPackGaze();
+    stop();
+    zero();
+  };
   const tick = (now) => {
     raf = 0;
-    if (motionMedia.matches || document.hidden) {
-      zero();
+    if (!contextActive()) {
+      stopForContext();
       return;
     }
     // Critically damped second-order spring for smooth, rounded turns
@@ -176,6 +253,10 @@
       gy = ty;
       vx = vy = vp = 0;
       if (apply(now)) schedule();
+      else if (returning) {
+        returning = false;
+        if (selectedPetPack()) endPetPackGaze();
+      }
       return;
     }
     apply(now);
@@ -185,20 +266,42 @@
     if (!raf && !motionMedia.matches && !document.hidden) raf = requestAnimationFrame(tick);
   };
   schedulePetGazeFrame = schedule;
+
+  const invalidateZone = () => {
+    zone = null;
+    if (tracking && lastPointer && !inZone(lastPointer)) leaveZone();
+  };
+  const sizeObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(invalidateZone) : null;
+  for (const element of [shell, header, bots, list]) if (element) sizeObserver?.observe(element);
+  const observeHome = () => {
+    const next = list.querySelector(':scope > .pinned');
+    if (next === observedHome) return;
+    if (observedHome) sizeObserver?.unobserve(observedHome);
+    observedHome = next;
+    if (observedHome) sizeObserver?.observe(observedHome);
+    invalidateZone();
+  };
+  observeHome();
+  new MutationObserver(observeHome).observe(list, { childList: true });
+  new MutationObserver(() => {
+    if (!contextActive()) stopForContext();
+    else invalidateZone();
+  }).observe(document.documentElement, {
+    attributes: true,
+    attributeFilter: ['data-secondary', 'data-bento', 'data-navigating'],
+  });
+  list.addEventListener('scroll', invalidateZone, { passive: true });
+  window.addEventListener('resize', invalidateZone, { passive: true });
+
   document.addEventListener(
     'pointermove',
     (e) => {
-      if (motionMedia.matches || e.pointerType === 'touch' || document.hidden) return;
-      if (selectedPetPack() && !petPackVisibleNow()) {
-        stop();
-        zero();
+      if (!contextActive() || (selectedPetPack() && !petPackVisibleNow())) {
+        stopForContext();
         return;
       }
-      // Only react when cursor is at or above 主聊天 (pinned home row) / header zone
-      const zoneEl = list.querySelector('.pinned') || $('pixel-header');
-      const zoneBottom = zoneEl ? zoneEl.getBoundingClientRect().bottom + 6 : 160;
-      if (e.clientY > zoneBottom) {
-        reset();
+      if (e.pointerType === 'touch' || !inZone(e)) {
+        leaveZone();
         return;
       }
       const r = robot.getBoundingClientRect();
@@ -224,22 +327,23 @@
         // Sleeping/click-action pets do not run an invisible spring.
         if (!petPackState.gazeActive) return;
       }
+      returning = false;
+      tracking = true;
+      lastPointer = { clientX: e.clientX, clientY: e.clientY };
       schedule();
     },
     { passive: true },
   );
-  document.addEventListener('pointerleave', reset, { passive: true });
-  window.addEventListener('blur', reset, { passive: true });
+  document.addEventListener('pointerleave', leaveZone, { passive: true });
+  window.addEventListener('blur', leaveZone, { passive: true });
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      stop();
-      zero();
+      stopForContext();
     }
   });
   motionMedia.addEventListener?.('change', () => {
     if (motionMedia.matches) {
-      stop();
-      zero();
+      stopForContext();
     }
   });
 })();

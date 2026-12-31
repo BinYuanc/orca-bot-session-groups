@@ -24,13 +24,18 @@ function drawReminderPage() {
     const r = tag('div', 'restore-reminder-row'),
       main = tag('div', 'restore-reminder-main');
     main.append(
-      tag('span', 'name', c.home ? '主聊天' : c.title),
+      sessionTitleNode('span', 'name', c, c.bot),
       tag('span', 'destination', c.botName + ' · ' + (c.needsCount ? c.needsCount + ' 待办' : '等待')),
     );
     stampStatus(main, c.bot, c.id);
     r.append(
       main,
-      btn('恢复', () => changeReminder(c, true), 'restore', '恢复提醒：' + c.botName + ' · ' + c.title),
+      btn(
+        '恢复',
+        () => changeReminder(c, true),
+        'restore',
+        '恢复提醒：' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
+      ),
     );
     page.append(r);
   }

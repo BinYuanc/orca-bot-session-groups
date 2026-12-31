@@ -24,6 +24,7 @@
   "domains/foundation/color-format.js",
   "domains/appearance/color-and-icon-palette.js",
   "domains/runtime/guarded-select-control.js",
+  "domains/sessions/session-metadata.js",
   "domains/groups/session-order-and-fold.js",
   "domains/foundation/icon-rendering-and-image-codec.js",
   "domains/runtime/guarded-menu-button.js",

@@ -32,8 +32,13 @@ function drawWaiting() {
   zone.append(heading);
   const row = (c, restoring = false) => {
     const wrap = tag('div', 'waiting-row'),
-      r = btn('', () => openExternalTarget(c), 'waiting-open', c.botName + ' · ' + c.title);
-    r.append(tag('span', 'wait-title', c.home ? '主聊天' : c.title), tag('span', 'wait-bot', c.botName));
+      r = btn(
+        '',
+        () => openExternalTarget(c),
+        'waiting-open',
+        c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
+      );
+    r.append(sessionTitleNode('span', 'wait-title', c, c.bot), tag('span', 'wait-bot', c.botName));
     if (c.hidden) r.append(tag('span', 'wait-hidden', '已隐藏'));
     r.append(
       tag('span', 'wait-count', c.needsCount ? c.needsCount + (c.itemComplete ? '' : '+') + ' 待办' : '等待'),
@@ -45,7 +50,7 @@ function drawWaiting() {
         restoring ? '↺' : '×',
         () => changeReminder(c, restoring),
         'dismiss-x',
-        (restoring ? '恢复提醒：' : '收起本次提醒：') + c.botName + ' · ' + c.title,
+        (restoring ? '恢复提醒：' : '收起本次提醒：') + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
       ),
     );
     return wrap;

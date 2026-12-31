@@ -6,8 +6,9 @@ async function change(op, group, extra = {}) {
     rev = source.state.rev,
     old = new Set(source.state.hidden || []);
   const live = () => serial === ticket && current === bot && view === source,
-    visibilityChange = ['hide', 'restore', 'restoreAll', 'batchHide', 'batchRestore'].includes(op);
-  if (visibilityChange) {
+    visibilityChange = ['hide', 'restore', 'restoreAll', 'batchHide', 'batchRestore'].includes(op),
+    metadataChange = ['setChatAlias', 'setChatColor', 'setChatPinned'].includes(op);
+  if (visibilityChange || metadataChange) {
     statusEpoch++;
     refreshing = false;
   }
@@ -37,7 +38,7 @@ async function change(op, group, extra = {}) {
   } finally {
     if (live()) {
       lock(false);
-      if (visibilityChange) refreshStatus();
+      if (visibilityChange || metadataChange) refreshStatus(metadataChange);
     }
   }
 }

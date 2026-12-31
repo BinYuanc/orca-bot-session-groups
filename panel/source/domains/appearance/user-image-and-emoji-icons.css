@@ -28,7 +28,6 @@
 }
 .choice-popup {
   max-height: calc(100vh - 16px);
-  overflow: auto;
 }
 .custom-user-icon {
   border-top: 1px solid var(--line);

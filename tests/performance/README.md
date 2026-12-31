@@ -12,6 +12,9 @@ python tests/performance/feature-browser.py --cycles 21
 python tests/performance/profile-switch.py
 python tests/performance/virtual-deep.py
 python tests/performance/flow-visibility.py
+python tests/performance/outside-click.py
+python tests/performance/scrollbar-layout.py
+python tests/performance/pet-gaze-boundary.py
 node tests/performance/worker-bench.mjs 24 1000 4 8 0 0
 node tests/performance/queue-stress.mjs
 ```
@@ -46,3 +49,16 @@ The Chrome throttled run still had 28 switch frames over 50 ms; do not call it u
 The subsequent green ribbon short probe (24 × 1000, 20 cold/warm switches; not the same 36-switch workload above) observed switch P95 287 ms, frame P95 16.8 ms and max 33.4 ms; zero blank/identity mismatches. In the 1000-running-session flow fixture, 31 rows were mounted, 19 visible and at most 8 animated, with frame P95 16.8 ms; settings preview uses the same localized path. Switching color/speed does not rebuild the SVG, and changing flow color never changes the status glyph.
 
 Motion-polish regression (0.4.1): the prior four 2px strokes/4px halo were replaced with one tapered filled ribbon and 1px shared curved base. Independent Chromium sampled 305 frames: head median 1.5px, tail narrows to zero, visible arc-length speed P05/P50/P95 9.473/9.479/9.501 px/s at 4.2 seconds. Reposition occurs outside the clipped visible region; 2.8s/custom color actual row and settings preview matched. The 1000-running-session fixture kept 8 animations and frame P95 16.8ms, with no continuous application RAF, interval or per-row geometry reads. White goose automatic standing frames keep body and foot anchor aligned rather than changing a large gesture; true relay action retains its target, and explicit gestures still use original images. Final representative 24 × 1000 / 20-switch probe: switch P95 266ms, frame P95 16.8ms, max 16.9ms, zero frames over 25ms, blank or wrong Bot. Four-round pointer/explicit gesture probe had no long frames; 5s idle/3s hidden application RAF, canvas and RPC all zero. Synthetic browser only; actual Orca behavior remains user-validated.
+
+## Group and chat controls
+
+```powershell
+python tests/performance/chat-controls-browser.py
+node tests/performance/chat-controls-bridge.mjs
+```
+
+The browser probe uses synthetic two-Bot data seeded by the old 96b0947 worker; it archives that commit into system temp automatically, or accepts `--legacy-root` for an already extracted checkout. It tests aliases across tree/relay/Bento/numbered/hidden views, custom color, pinned boundaries, group dissolve with native records unchanged, clean/dirty outside click, in-page color selection, current config round-trip, worker restart and old config import. The bridge probe reuses `tests/fixture.mjs` and launches the exact approved manifest stdio against real temporary named pipe + worker; seven new operations are staged together, approval writes once, native titles/records are invariant, cancel/undo/stale/cross-Bot/home/invalid mixed requests and auto authorization are exercised. Both accept `--root` for a frozen candidate and `--out` inside system temp; no actual Orca storage or account is used.
+
+Controls 0.5.0: user expectation is at most 500 sessions total. Representative ordinary-CPU fixtures with real seeded aliases/colors/pins: 5×100, switch P95 180ms, frame P95 16.8ms, status 137,767B; single group 500, fold/unfold P95 75ms, frame P95 16.7ms, status 137,523B, 30 materialized rows, reachable last row. The 24×1000 guard is not a daily SLA: status dropped from ~8.38MB to ~6.47MB after removing dense duplicate fields; final switch P95 875ms, frame P95 16.8ms/max50ms, zero blank/wrong Bot/long task. The prior 1s tail was not stable across reruns, but repeated large global snapshot transfer remains the dominant avoidable cost at that extreme. Post-metadata regression preserves actual settings and aliases; 24 scroll-gutter comparisons at 320/440 px and 100%/125% observed 0px width/position shifts.
+
+Gaze boundary: the lower edge of the actual visible pinned-home divider is the exclusive hit-test boundary (no extra padding); move below it → same spring settles, outside pointer moves do not restart RAF; returning inside enables motion. Settings/other modes, hidden and reduced motion remain stopped.

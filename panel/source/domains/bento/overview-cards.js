@@ -56,10 +56,20 @@ function drawBento() {
   // cross-Bot snapshot simply to determine whether six preview cards changed.
   const preview = (key, items) => [items.length, items.slice(0, bentoExpand.has(key) ? items.length : 6)],
     sig = JSON.stringify([
-      fresh, refreshing, statusSnap?.partial, coverage?.chatsComplete,
-      rows.some((c) => c.hidden === null), prefs.showTime, Math.floor(Date.now() / 60000),
-      [...bentoExpand], dismissExpanded, preview('needs', waiting), preview('working', working),
-      preview('focus', focus), preview('recent', activity), dismissed.length,
+      fresh,
+      refreshing,
+      statusSnap?.partial,
+      coverage?.chatsComplete,
+      rows.some((c) => c.hidden === null),
+      prefs.showTime,
+      Math.floor(Date.now() / 60000),
+      [...bentoExpand],
+      dismissExpanded,
+      preview('needs', waiting),
+      preview('working', working),
+      preview('focus', focus),
+      preview('recent', activity),
+      dismissed.length,
       dismissExpanded ? dismissed : null,
     ]);
   if (prev?.dataset.renderSig === sig) return;
@@ -106,9 +116,9 @@ function drawBento() {
             '',
             () => openExternalTarget(c),
             'bento-open',
-            '打开 ' + c.botName + ' · ' + (c.home ? '主聊天' : c.title),
+            '打开 ' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
           );
-        const ct = tag('span', 'bento-title', c.home ? '主聊天' : c.title);
+        const ct = sessionTitleNode('span', 'bento-title', c, c.bot);
         stampStatus(ct, c.bot, c.id);
         const info = tag('span', 'bento-meta');
         info.append(tag('span', 'bento-bot', c.botName));
@@ -128,7 +138,7 @@ function drawBento() {
               '×',
               () => changeReminder(c, false),
               'bento-dismiss',
-              '收起本次提醒：' + c.botName + ' · ' + c.title,
+              '收起本次提醒：' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
             ),
           );
         cards.append(wrap);
@@ -174,8 +184,13 @@ function drawBento() {
       for (const c of dismissed) {
         const r = tag('div', 'bento-restore');
         r.append(
-          tag('span', '', c.botName + ' · ' + (c.home ? '主聊天' : c.title)),
-          btn('恢复', () => changeReminder(c, true), '', '恢复提醒：' + c.botName + ' · ' + c.title),
+          tag('span', '', c.botName + ' · ' + sessionDisplayTitle(c, c.bot)),
+          btn(
+            '恢复',
+            () => changeReminder(c, true),
+            '',
+            '恢复提醒：' + c.botName + ' · ' + sessionDisplayTitle(c, c.bot),
+          ),
         );
         d.append(r);
       }

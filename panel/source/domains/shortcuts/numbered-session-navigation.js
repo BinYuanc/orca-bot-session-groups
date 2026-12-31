@@ -29,10 +29,7 @@ function drawJump() {
   sel.add(new Option('选择当前 Bot 的会话进行编号', ''));
   for (const c of view.chats)
     sel.add(
-      new Option(
-        (c.home ? '主聊天' : c.title) + (hiddenIds().has(c.id) && !c.home ? '（已隐藏）' : ''),
-        c.id,
-      ),
+      new Option(sessionDisplayTitle(c) + (hiddenIds().has(c.id) && !c.home ? '（已隐藏）' : ''), c.id),
     );
   if (jumpTarget?.bot === current) sel.value = jumpTarget.chat;
   const origin = current,
@@ -40,7 +37,9 @@ function drawJump() {
   sel.onchange = () => {
     if (busy || current !== origin || serial !== ticket || !jumpMode) return;
     const c = view.chats.find((c) => c.id === sel.value);
-    jumpTarget = c ? { bot: current, chat: c.id, title: c.home ? '主聊天' : c.title } : null;
+    jumpTarget = c
+      ? { bot: current, chat: c.id, title: c.title, home: c.home, displayTitle: sessionDisplayTitle(c) }
+      : null;
     slotConfirm = null;
     draw();
   };
@@ -92,7 +91,7 @@ function drawJump() {
     r.dataset.slot = String(n);
     o.disabled = !jumpTarget && (!s || !s.available);
     const text = tag('div', 'slot-text');
-    text.append(tag('span', 'name', s ? s.title || '会话不可用' : '未绑定'));
+    text.append(s ? sessionTitleNode('span', 'name', s, s.bot, '会话不可用') : tag('span', 'name', '未绑定'));
     if (s)
       text.append(
         tag(
@@ -188,12 +187,12 @@ function chooseSlot(n) {
     slotConfirm = {
       slot: n,
       message:
-        (s ? '编号 ' + n + ' 当前绑定 ' + (s.title || '不可用会话') + '。' : '') +
+        (s ? '编号 ' + n + ' 当前绑定 ' + sessionDisplayTitle(s, s.bot, '已绑定会话') + '。' : '') +
         (old ? '此会话原编号为 ' + old.slot + '。' : '') +
         ' 确认将 ' +
         n +
         ' 绑定到 ' +
-        jumpTarget.title +
+        sessionDisplayTitle(jumpTarget, jumpTarget.bot) +
         '？',
     };
     draw();
@@ -203,7 +202,7 @@ function chooseSlot(n) {
 }
 async function saveSlot(n, confirm) {
   if (!jumpTarget || !jumpData || busy) return;
-  const target = { ...jumpTarget },
+  const target = { bot: jumpTarget.bot, chat: jumpTarget.chat },
     rev = jumpData.rev,
     bot = current,
     ticket = serial,

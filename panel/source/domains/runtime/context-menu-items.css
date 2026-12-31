@@ -3,9 +3,11 @@
   inset: 0;
   z-index: 90;
   background: transparent;
+  pointer-events: none;
 }
 .group-context-menu {
   position: fixed;
+  pointer-events: auto;
   width: min(190px, calc(100vw - 16px));
   padding: 5px;
   background: var(--card-base);
@@ -14,7 +16,10 @@
   border-radius: 10px;
   box-shadow: 0 9px 24px color-mix(in srgb, var(--fg) 20%, transparent);
   max-height: calc(100vh - 16px);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 .context-item {
   width: 100%;

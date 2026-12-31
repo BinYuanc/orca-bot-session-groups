@@ -34,13 +34,24 @@ function startSort(e, kind, item, g, handle) {
           )
         : [...parent.children].filter((x) => x.matches('.row[data-chat]'));
   const index = virtual ? Number(item.dataset.virtualIndex) : items.indexOf(item);
-  if (index < 0 || (virtual ? virtual.rows.length : items.length) < 2) return;
+  const count = virtual ? virtual.rows.length : items.length,
+    pinnedCount =
+      kind === 'chat'
+        ? virtual
+          ? virtual.pinnedCount
+          : items.filter((x) => x.dataset.chatPinned === 'true').length
+        : 0,
+    pinned = kind === 'chat' && item.dataset.chatPinned === 'true',
+    segmentStart = kind === 'chat' && !pinned ? pinnedCount : 0,
+    segmentEnd = pinned ? pinnedCount - 1 : count - 1;
+  if (index < segmentStart || index > segmentEnd || segmentEnd <= segmentStart) return;
   e.preventDefault();
   e.stopPropagation();
   const startRects = virtual ? [] : items.map((x) => x.getBoundingClientRect()),
     r = virtual ? item.getBoundingClientRect() : startRects[index],
-    gap =
-      virtual ? virtualSessionStride() - r.height : index < items.length - 1
+    gap = virtual
+      ? virtualSessionStride() - r.height
+      : index < items.length - 1
         ? startRects[index + 1].top - r.bottom
         : index > 0
           ? r.top - startRects[index - 1].bottom
@@ -72,6 +83,8 @@ function startSort(e, kind, item, g, handle) {
     startRect: r,
     index,
     target: index,
+    segmentStart,
+    segmentEnd,
     rects: startRects,
     extent,
     ghost,
@@ -118,7 +131,7 @@ function sortTarget(d, y, scrollDelta) {
   if (d.virtual) {
     const distance = (y + scrollDelta - d.startRect.top - d.startRect.height / 2) / d.extent;
     const offset = distance > 0 ? Math.floor(distance) : Math.ceil(distance);
-    return Math.max(0, Math.min(d.virtual.rows.length - 1, d.index + offset));
+    return Math.max(d.segmentStart, Math.min(d.segmentEnd, d.index + offset));
   }
   let target = d.index;
   for (let i = 0; i < d.rects.length; i++) {
@@ -130,7 +143,7 @@ function sortTarget(d, y, scrollDelta) {
     }
     if (i > d.index && y > middle) target = i;
   }
-  return target;
+  return Math.max(d.segmentStart, Math.min(d.segmentEnd, target));
 }
 function sortTick() {
   const d = sortDrag;
@@ -159,7 +172,8 @@ function sortTick() {
   if (d.virtual) syncVirtualSessionWindows(false, true);
   const visibleItems = d.virtual ? [...d.virtual.nodes.values()] : d.items;
   for (let j = 0; j < visibleItems.length; j++) {
-    const element = visibleItems[j], i = d.virtual ? Number(element.dataset.virtualIndex) : j;
+    const element = visibleItems[j],
+      i = d.virtual ? Number(element.dataset.virtualIndex) : j;
     if (element !== d.item) {
       element.classList.add('sort-peer');
       const shift =
@@ -230,7 +244,9 @@ async function finishSort(commit) {
     updateStatus();
     return;
   }
-  const ids = d.virtual ? d.virtual.rows.map((x) => x.id) : d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
+  const ids = d.virtual
+      ? d.virtual.rows.map((x) => x.id)
+      : d.items.map((x) => (d.kind === 'group' ? x.dataset.group : x.dataset.chat)),
     moved = ids.splice(index, 1)[0];
   ids.splice(target, 0, moved);
   if (!d.virtual) {
@@ -268,7 +284,10 @@ async function finishSort(commit) {
       lock(false);
       const q = d.kind === 'group' ? '.g[data-group]' : '.row[data-chat]',
         k = d.kind === 'group' ? 'group' : 'chat';
-      (d.virtual ? locateSessionRow(moved, d.y - list.getBoundingClientRect().top) : [...list.querySelectorAll(q)].find((x) => x.dataset[k] === moved))
+      (d.virtual
+        ? locateSessionRow(moved, d.y - list.getBoundingClientRect().top)
+        : [...list.querySelectorAll(q)].find((x) => x.dataset[k] === moved)
+      )
         ?.querySelector('.sort-grip')
         ?.focus({ preventScroll: true });
     }

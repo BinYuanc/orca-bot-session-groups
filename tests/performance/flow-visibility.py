@@ -29,7 +29,7 @@ css = "\n".join((p / f).read_text(encoding="utf8") for f in order)
 setup="""const $=id=>document.getElementById(id),list=$('list'),tag=(t,c='',x='')=>{let n=document.createElement(t);n.className=c;n.textContent=x;return n};
 let prefs={flow:null},legacyReads=0,legacyWrites=0;
 Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem(k){if(k==='orca-flow-lines')legacyReads++;return 'false'},setItem(){legacyWrites++}}});
-let current='bot',view={state:{hidden:[]}},statusSnap=null,pendingBot=null,settingsMode='',hiddenMode=false,jumpMode=false,reminderMode=false,aboutMode=false,bentoMode=false,sortDrag=null,groupMenu=null,drag=null,choice=null;
+let current='bot',view={state:{hidden:[],chatMeta:[]}},statusSnap=null,pendingBot=null,settingsMode='',hiddenMode=false,jumpMode=false,reminderMode=false,aboutMode=false,bentoMode=false,sortDrag=null,groupMenu=null,drag=null,choice=null;
 let forcedHidden=false,probeDepth=0,geometryReads=0,flowRAF=0,flowIntervals=0,flowTimers=0,actualObserved=new Set(),observed=0,unobserved=0,disconnects=0;
 Object.defineProperty(document,'hidden',{configurable:true,get:()=>forcedHidden});
 const hiddenIds=()=>new Set(),knownHiddenByBot=new Map(),motionMedia=matchMedia('(prefers-reduced-motion: reduce)');
@@ -42,10 +42,10 @@ window.setTimeout=(...a)=>{if(probeDepth)flowTimers++;return oldTimeout(...a)};
 window.IntersectionObserver=class extends oldIO{observe(n){observed++;actualObserved.add(n);super.observe(n)} unobserve(n){unobserved++;actualObserved.delete(n);super.unobserve(n)} disconnect(){disconnects++;actualObserved.clear();super.disconnect()}};
 function drawRow(wrap,g,c,index,length){
  const row=tag('div','row'+(index===length-1?' last':'')+(c.selected?' selected':''));
- row.dataset.chat=c.id;const open=tag('button','open');open.append(tag('span','name',c.title),tag('span','meta',c.meta||'Now'));
+ row.dataset.chat=c.id;applySessionPresentation(row,c,current);const open=tag('button','open');open.append(tag('span','name',c.title),tag('span','meta',c.meta||'Now'));
  stampStatus(open,current,c.id);row.append(open,tag('button','more','···'));wrap.append(row);return row;
 }"""
-scripts=['status/session-status-indicators.js','sessions/virtual-session-window.js','groups/running-session-flow-lines.js']
+scripts=['foundation/color-format.js','foundation/group-color-hash.js','sessions/session-metadata.js','status/session-status-indicators.js','sessions/virtual-session-window.js','groups/running-session-flow-lines.js']
 fixture="""const oldSync=syncFlowLines,oldSelect=selectFlowGlints;
 syncFlowLines=function(...a){probeDepth++;try{return oldSync(...a)}finally{probeDepth--}};
 selectFlowGlints=function(...a){probeDepth++;try{return oldSelect(...a)}finally{probeDepth--}};
@@ -56,7 +56,7 @@ function groupNode(g,i,rows,groups,virtual){
  return sec;
 }
 window.setupRows=(count,virtual,mixed=false)=>{
- resetVirtualSessionWindows();list.replaceChildren();list.scrollTop=0;
+ resetVirtualSessionWindows();list.replaceChildren();list.scrollTop=0;view={...view,state:{...view.state,chatMeta:[]}};
  const groups=(virtual?[{id:'run',name:'Synthetic group 1'}]:[{id:'a',name:'Synthetic group 1'},{id:'b',name:'Synthetic group 2'},{id:'c',name:'Synthetic group 3'}]);
  const rows=Array.from({length:count},(_,i)=>({id:'chat-'+i,title:'Synthetic session '+(i+1),state:mixed?(i%3===0?'working':i%3===1?'needs':'done'):'working',selected:i===0,source:'fixture',meta:i%2?'Now':'2m ago'}));
  statusSnap={at:Date.now(),bots:[{bot:current,name:'Synthetic bot',chats:rows}]};
@@ -192,6 +192,25 @@ const lead=[.10,.20,.30,.40,.50,.60,.70,.80].map(record),gap=[0,.85,.95].map(rec
  page.evaluate("document.querySelector('.flow-preview-branch').remove();document.documentElement.dataset.windowActive='true'")
  page.evaluate('mode(false)')
  checks['flow-preferences']={'group':group[:5],'neutral':neutral[0],'session':session[:2],'custom':custom[:2],'preview':previews,'legacyWrites':page.evaluate('flowPrefs()')['writes']}
+ # Explicit per-chat color overrides group/session automation only; global uniform wins.
+ page.evaluate('setFlowPref',config)
+ page.evaluate('setupRows(12,false,false)');ready()
+ page.evaluate("""()=>{const row=list.querySelector('.row');view={...view,state:{...view.state,chatMeta:[{chat:row.dataset.chat,color:'#DC725C'}]}};applySessionPresentation(row,{id:row.dataset.chat},current);syncFlowLines()}""")
+ chat_group=page.evaluate('flowColors()')
+ assert chat_group[0]['source']=='#DC725C' and chat_group[1]['source']!='#DC725C',chat_group
+ page.evaluate('setFlowPref',{**config,'colorMode':'session'})
+ chat_session=page.evaluate('flowColors()')
+ assert chat_session[0]['source']=='#DC725C' and chat_session[1]['source']!='#DC725C',chat_session
+ assert chat_session[0]['status']==chat_group[0]['status']
+ page.evaluate('setFlowPref',{**config,'colorMode':'custom','color':'#5B7AC2'})
+ chat_uniform=page.evaluate('flowColors()')
+ assert chat_uniform[0]['source']==chat_uniform[1]['source']=='#5B7AC2',chat_uniform
+ page.evaluate('setFlowPref',{**config,'enabled':False})
+ page.wait_for_function("(()=>{const rows=list.querySelectorAll('.row');return getComputedStyle(rows[0],'::after').borderTopColor!==getComputedStyle(rows[1],'::after').borderTopColor})()")
+ static_branch=page.evaluate("""()=>{const rows=list.querySelectorAll('.row');return [getComputedStyle(rows[0],'::after').borderTopColor,getComputedStyle(rows[1],'::after').borderTopColor]}""")
+ assert static_branch[0]!=static_branch[1] and info()['glints']==0 and info()['workingStatus']>0,static_branch
+ checks['explicit-chat-color']={'group':chat_group[:2],'session':chat_session[:2],'uniform':chat_uniform[:2],'staticBranches':static_branch}
+
  page.evaluate('setFlowPref',config)
  # Actual list CSS in mixed-status screenshot, deterministic mid-flow phase (QA capture only).
  page.evaluate('setupRows(9,false,true)');ready()

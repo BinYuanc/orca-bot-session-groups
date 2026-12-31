@@ -1,4 +1,4 @@
-import type { Group, State } from '../shared/configuration-types.ts'
+import type { Group, State, ChatMeta } from '../shared/configuration-types.ts'
 import { bad, arg, isObj, exact, uniq, strings } from '../shared/value-validation.ts'
 import { colorValid, colorOf, iconValid } from './appearance-assets.ts'
 
@@ -11,6 +11,61 @@ export const partition = (groups: Group[]): Group[] => [
   ...groups.filter((g) => g.pinned === true),
   ...groups.filter((g) => g.pinned !== true)
 ]
+export const aliasOf = (value: unknown): string => {
+  if (
+    typeof value !== 'string' ||
+    !value.trim() ||
+    value.trim().length > 60 ||
+    /[\x00-\x1f\x7f]/.test(value)
+  )
+    bad('会话别名须为 1 至 60 个字符')
+  return value.trim()
+}
+export function chatMetaOf(raw: any): ChatMeta[] {
+  if (!Array.isArray(raw) || raw.length > 15000) bad('会话个性设置无效')
+  const result: ChatMeta[] = raw.map((x: any) => {
+    if (
+      !exact(x, ['chat', 'alias', 'color', 'pinned']) ||
+      !arg(x.chat) ||
+      (!Object.hasOwn(x, 'alias') && !Object.hasOwn(x, 'color') && !Object.hasOwn(x, 'pinned')) ||
+      (Object.hasOwn(x, 'color') && !colorValid(x.color)) ||
+      (Object.hasOwn(x, 'pinned') && x.pinned !== true)
+    )
+      bad('会话个性设置无效')
+    return {
+      chat: x.chat,
+      ...(Object.hasOwn(x, 'alias') ? { alias: aliasOf(x.alias) } : {}),
+      ...(Object.hasOwn(x, 'color') ? { color: colorOf(x.color) } : {}),
+      ...(x.pinned === true ? { pinned: true as const } : {})
+    }
+  })
+  if (!uniq(result.map((x) => x.chat))) bad('会话个性设置 ID 重复')
+  return result
+}
+export const chatMetaIndex = (state: State) => new Map(state.chatMeta.map((m) => [m.chat, m]))
+export function chatPresentation(
+  chat: { title: string; home: boolean } | undefined,
+  meta?: ChatMeta
+) {
+  const selected = chat && !chat.home ? meta : undefined
+  return {
+    displayTitle: selected?.alias ?? chat?.title ?? null,
+    alias: selected?.alias ?? null,
+    color: selected?.color ?? null,
+    pinned: selected?.pinned === true
+  }
+}
+/** Match the native membership directory's first-row-wins rule, including Home. */
+export function ordinaryChatIds(rows: { id: string; home: boolean }[]) {
+  const seen = new Set<string>(),
+    allowed = new Set<string>()
+  for (const row of rows)
+    if (!seen.has(row.id)) {
+      seen.add(row.id)
+      if (!row.home) allowed.add(row.id)
+    }
+  return allowed
+}
 const blank = (): State => ({
   rev: 0,
   groups: [],
@@ -18,7 +73,8 @@ const blank = (): State => ({
   unfolded: true,
   hidden: [],
   order: [],
-  icons: []
+  icons: [],
+  chatMeta: []
 })
 export function stateOf(raw: any, strict = false): State {
   if (raw == null && !strict) return blank()
@@ -33,7 +89,10 @@ export function stateOf(raw: any, strict = false): State {
     typeof raw.unfolded !== 'boolean'
   )
     bad('分组记录异常，未覆盖原记录')
-  if (strict && !exact(raw, ['rev', 'groups', 'links', 'unfolded', 'hidden', 'order', 'icons']))
+  if (
+    strict &&
+    !exact(raw, ['rev', 'groups', 'links', 'unfolded', 'hidden', 'order', 'icons', 'chatMeta'])
+  )
     bad('分组配置含未知字段')
   const groups = partition(
     raw.groups.map((g: any) => {
@@ -84,6 +143,7 @@ export function stateOf(raw: any, strict = false): State {
     unfolded: raw.unfolded,
     hidden: strings(raw.hidden ?? [], '隐藏会话'),
     order: strings(raw.order ?? [], '排序'),
-    icons: rawIcons.map((x) => ({ chat: x.chat, icon: x.icon }))
+    icons: rawIcons.map((x) => ({ chat: x.chat, icon: x.icon })),
+    chatMeta: chatMetaOf(Object.hasOwn(raw, 'chatMeta') ? raw.chatMeta : [])
   }
 }

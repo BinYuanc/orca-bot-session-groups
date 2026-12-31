@@ -65,3 +65,43 @@ test('hot reads do not leapfrog an already enqueued write',async()=>{
  const [left, ,right]=await Promise.all([before,write,after]);
  const hidden=(s:any)=>s.bots.find(b=>b.bot==='A').chats.find(c=>c.id==='w').hidden;assert.equal(hidden(left),false);assert.equal(hidden(right),true);
 });
+
+test('status and numbered slots use local alias/color/pinned projection without rewriting native title or leaking across Bots',async()=>{
+  const f=scenario(),a=makeApi(f.storage,f.run);await a.bots();await a.view({bot:'A'});await a.view({bot:'B'})
+  let st=await a.change({bot:'A',rev:0,op:'setChatAlias',chat:'same',alias:'Local alias'})
+  st=await a.change({bot:'A',rev:st.rev,op:'setChatColor',chat:'same',color:'#abcdef'})
+  st=await a.change({bot:'A',rev:st.rev,op:'setChatPinned',chat:'same',pinned:true})
+  const slots=await a.listSlots();await a.assignSlot({rev:slots.rev,slot:1,bot:'A',chat:'same'})
+  const result=await a.status(),ca=result.bots.find(b=>b.bot==='A').chats.find(c=>c.id==='same'),cb=result.bots.find(b=>b.bot==='B').chats.find(c=>c.id==='same')
+  assert.deepEqual([ca.title,ca.displayTitle,ca.alias,ca.color,ca.pinned],[f.chats.alpha.find(c=>c.id==='same')!.title,'Local alias','Local alias','#ABCDEF',true])
+  assert.equal(cb.title,f.chats.beta.find(c=>c.id==='same')!.title)
+  assert.ok(['displayTitle','alias','color','pinned'].every(key=>!Object.hasOwn(cb,key)))
+  const chosen=(await a.listSlots()).slots[0];assert.deepEqual([chosen.title,chosen.displayTitle,chosen.alias,chosen.color,chosen.pinned],[ca.title,'Local alias','Local alias','#ABCDEF',true])
+  await a.change({bot:'A',rev:st.rev,op:'setChatAlias',chat:'same',alias:null})
+  const hot=(await a.status()).bots.find(b=>b.bot==='A').chats.find(c=>c.id==='same')
+  assert.ok(!Object.hasOwn(hot,'alias')&&!Object.hasOwn(hot,'displayTitle'))
+  assert.equal(hot.color,'#ABCDEF');assert.equal(hot.pinned,true)
+})
+
+test('large status projection omits absent metadata instead of duplicating 24024 native titles',async t=>{
+  const bots=Array.from({length:24},(_,i)=>({id:'bot'+i,name:'Bot '+String(i+1).padStart(2,'0')}))
+  const now=Date.now(),rows=Object.fromEntries(bots.map((b,i)=>[b.name,[{id:'b'+i+'-home',title:'Home',home:true,lastActivityAt:now},...Array.from({length:1000},(_,j)=>({id:'b'+i+'-c'+String(j).padStart(4,'0'),title:'Session '+String(j+1).padStart(4,'0')+' / '+b.name,lastActivityAt:now-j*60000}))]]))
+  const agents=bots.flatMap(b=>[0,1].map(j=>({kind:'chat',orcaSessionId:rows[b.name][j+1].id,state:j===0?'working':'done',mainAgentState:j===0?'working':'done',updatedAt:now})))
+  const run=async(args:string[])=>{
+    if(args[0]==='agent')return {agents,truncated:false}
+    if(args[1]==='list')return {bots}
+    if(args[1]==='chats')return {chats:rows[args.at(-1)!]}
+    if(args[1]==='item'){const b=bots.find(b=>b.name===args[args.indexOf('--bot')+1])!;return {botId:b.id,items:[{uid:'wait-'+b.id,status:'needs_you',chat:{id:rows[b.name][3].id},closedAt:null,snoozedUntil:null}],counts:{needs_you:1}}}
+    throw Error('unexpected fixture command')
+  }
+  const a=makeApi({get:async()=>null,set:async()=>{throw Error('unexpected status write')}},run)
+  const sparse=await a.status();assert.equal(sparse.bots.length,24);assert.equal(sparse.failed,undefined)
+  const all=sparse.bots.flatMap(b=>b.chats);assert.equal(all.length,24024)
+  assert.ok(all.every(c=>!['displayTitle','alias','color','pinned'].some(k=>Object.hasOwn(c,k))))
+  assert.equal(sparse.summary.working,24);assert.equal(sparse.summary.done,24);assert.equal(sparse.summary.needs,24)
+  assert.equal(all[0].title,'Home');assert.equal(all[0].home,true);assert.equal(all[1].title,'Session 0001 / Bot 01');assert.equal(all[1].state,'working')
+  const sparseBytes=Buffer.byteLength(JSON.stringify(sparse));let removed=0
+  for(const row of all)removed+=Buffer.byteLength(JSON.stringify({displayTitle:row.title,alias:null,color:null,pinned:false}))-1
+  assert.equal(removed,1921512)
+  t.diagnostic(JSON.stringify({rows:all.length,sparseBytes,denseBytes:sparseBytes+removed,removedBytes:removed}))
+})

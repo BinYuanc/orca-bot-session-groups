@@ -14,13 +14,18 @@ function drawHome(c) {
   p.append(r);
   list.append(p);
 }
-function drawRow(wrap, g, c, index, length, groups) {
+function drawRow(wrap, g, c, index, length, groups, pinnedCount = 0) {
   const origin = current,
     ticket = serial,
     live = () => !busy && current === origin && serial === ticket;
   const selected = isSelected(current, c.id),
     row = tag('div', 'row' + (selected ? ' selected' : '') + (index === length - 1 ? ' last' : ''));
   row.dataset.chat = c.id;
+  applySessionPresentation(row, c);
+  const displayName = sessionDisplayTitle(c),
+    pinned = sessionPinned(c),
+    segmentStart = pinned ? 0 : pinnedCount,
+    segmentEnd = pinned ? pinnedCount - 1 : length - 1;
   row.draggable = !organizing;
   row.ondragstart = (e) => {
     if (!live()) {
@@ -48,20 +53,25 @@ function drawRow(wrap, g, c, index, length, groups) {
   if (organizing) {
     check = tag('input');
     check.type = 'checkbox';
-    check.setAttribute('aria-label', '选择 ' + c.title);
+    check.setAttribute('aria-label', '选择 ' + displayName);
     check.checked = marked.has(c.id);
     check.onchange = toggle;
     row.classList.toggle('checked', check.checked);
     row.append(check);
   }
-  const title = btn('', organizing ? toggle : () => openChat(c), 'open', c.title);
+  const title = btn('', organizing ? toggle : () => openChat(c), 'open', displayName);
   title.removeAttribute('title');
   title.setAttribute('aria-pressed', String(selected));
   const custom = (view.state.icons || []).find((x) => x.chat === c.id)?.icon;
   if (custom) title.append(icon(custom));
-  const nm = tag('span', 'name', c.title);
-  nm.dataset.truncTip = c.title;
+  const nm = sessionTitleNode('span', 'name', c);
   title.append(nm);
+  if (pinned) {
+    const pin = tag('span', 'group-pin session-pin');
+    pin.dataset.tip = '组内置顶';
+    pin.append(icon('pin'));
+    title.append(pin);
+  }
   if (isCronTitle(c.title)) {
     const ct = tag('span', 'cron-tag');
     ct.append(icon('clock'), tag('span', '', '定时'));
@@ -72,12 +82,12 @@ function drawRow(wrap, g, c, index, length, groups) {
   let trigger;
   const cm = (e) => {
     if (!live()) return;
-    openChatMenu(g, c, index, length, groups, custom, e, trigger);
+    openChatMenu(g, c, index, segmentStart, segmentEnd, groups, custom, e, trigger);
   };
   row.append(title);
   if (!organizing) {
-    if (groupChatSort(g) === 'manual') row.append(makeGrip('chat', row, g));
-    trigger = menuButton(cm, '移动 ' + c.title, false);
+    if (groupChatSort(g) === 'manual' && segmentEnd > segmentStart) row.append(makeGrip('chat', row, g));
+    trigger = menuButton(cm, '移动 ' + displayName, false);
     row.append(trigger);
     row.oncontextmenu = (e) => {
       e.preventDefault();

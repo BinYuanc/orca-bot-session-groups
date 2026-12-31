@@ -6,8 +6,6 @@
   box-shadow: 0 10px 28px color-mix(in srgb, var(--fg) 15%, transparent);
   padding: 7px;
   max-height: calc(100vh - 16px);
-  overflow: auto;
-  scrollbar-width: thin;
 }
 .overflow-menu[data-kind='group'] .context-item {
   height: 38px;

@@ -17,7 +17,10 @@
   outline: none;
   color: var(--fg);
   max-height: calc(100vh - 16px);
-  overflow: auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
 }
 .choice-head {
   display: flex;
@@ -43,6 +46,35 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.session-alias-editor {
+  display: grid;
+  gap: 6px;
+}
+.session-alias-original,
+.session-alias-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.session-alias-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+  background: var(--card-base);
+  color: var(--fg);
+}
+.session-alias-input[aria-invalid='true'] {
+  border-color: #ae5750;
+}
+.session-alias-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
 }
 .choice-grid {
   display: grid;

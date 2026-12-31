@@ -24,8 +24,13 @@ function drawHidden() {
       group =
         view.state.groups.find((g) => g.id === view.state.links.find((l) => l.chat === c.id)?.group)?.name ||
         '未分组';
-    n.append(tag('span', 'name', c.title), tag('span', 'destination', '恢复至 ' + group));
-    const b = btn('恢复', () => change('restore', null, { chat: c.id }), 'restore', '恢复 ' + c.title);
+    n.append(sessionTitleNode('span', 'name', c), tag('span', 'destination', '恢复至 ' + group));
+    const b = btn(
+      '恢复',
+      () => change('restore', null, { chat: c.id }),
+      'restore',
+      '恢复 ' + sessionDisplayTitle(c),
+    );
     r.append(n, b);
     list.append(r);
   }

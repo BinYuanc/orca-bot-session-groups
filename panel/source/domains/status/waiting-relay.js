@@ -54,7 +54,8 @@ function syncWaitingRelayButtons(locked = busy) {
 }
 
 function paintWaitingRelay() {
-  const state = waitingRelay, wrap = $('waiting-relay');
+  const state = waitingRelay,
+    wrap = $('waiting-relay');
   if (!wrap) return;
   const row = state.visible && relaySnapshotFresh(state.snap) ? state.target : null;
   if (!row) {
@@ -64,12 +65,13 @@ function paintWaitingRelay() {
     syncWaitingRelayButtons();
     return;
   }
-  const title = row.home ? '主聊天' : row.title || '未命名会话',
+  const title = sessionDisplayTitle(row, row.bot),
     label = row.botName + ' · ' + title,
     sig = JSON.stringify([row.bot, row.id, label]);
   if (state.rendered !== sig) {
-    const open = $('waiting-relay-open'), dismiss = $('waiting-relay-dismiss');
-    $('waiting-relay-name').textContent = title;
+    const open = $('waiting-relay-open'),
+      dismiss = $('waiting-relay-dismiss');
+    setSessionTitle($('waiting-relay-name'), row, row.bot);
     open.title = '打开待你接力：' + label;
     open.setAttribute('aria-label', open.title);
     dismiss.title = '收起本次提醒（原待办保留）：' + label;
@@ -97,10 +99,12 @@ function refreshWaitingRelay(visible, reduced, snap = statusSnap) {
     state.snap = snap;
     state.at = snap.at;
     // Reuse the status projection, without re-reading on theme/scene rerenders.
-    const waits = waitingRows(), confirmed = waits.filter(relayConfirmed);
+    const waits = waitingRows(),
+      confirmed = waits.filter(relayConfirmed);
     const fresh = [];
     for (const row of confirmed) {
-      const key = relayKey(row), episode = row.waitEpisode;
+      const key = relayKey(row),
+        episode = row.waitEpisode;
       if (typeof episode === 'string' && episode) {
         if (state.baseline && state.seen.get(key) !== episode) fresh.push(row);
         state.seen.set(key, episode);
@@ -151,7 +155,8 @@ function currentWaitingRelayTarget() {
 async function openWaitingRelayTarget() {
   const row = currentWaitingRelayTarget();
   if (!row) return;
-  const state = waitingRelay, key = relayKey(row);
+  const state = waitingRelay,
+    key = relayKey(row);
   state.opening = true;
   syncWaitingRelayButtons();
   try {
