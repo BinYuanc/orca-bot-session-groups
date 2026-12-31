@@ -30,7 +30,7 @@ css=(p/'runtime/context-menu-items.css').read_text(encoding='utf8')
 with sync_playwright() as pw:
  b=pw.chromium.launch(channel='chrome',headless=True)
  page=b.new_page(viewport={'width':660,'height':600})
- page.set_content('<body><button id=host style="position:absolute;left:480px;top:10px">Host outside</button><iframe style="position:absolute;left:0;top:0;width:470px;height:570px"></iframe></body>')
+ page.set_content('<body><button id=host style="position:absolute;left:480px;top:10px" onclick="window.hostClicks=(window.hostClicks||0)+1">Host outside</button><div id=hostblank style="position:absolute;left:480px;top:90px;width:160px;height:150px">Host blank</div><iframe style="position:absolute;left:0;top:0;width:470px;height:570px"></iframe></body>')
  frame=page.frames[1];frame.set_content('<body><button id="trigger">Options</button><button id="next" style="position:absolute;left:320px;top:10px">Next action</button><main id="list" style="margin-top:30px;height:370px"></main><div id="blank" style="position:absolute;left:290px;top:470px;width:130px;height:70px">Blank outside</div></body>')
  frame.add_style_tag(content=css);frame.add_script_tag(content=setup+'\n'+scripts)
  snap=lambda:frame.evaluate('snapshot()')
@@ -41,6 +41,21 @@ with sync_playwright() as pw:
  frame.locator('#trigger').click();frame.locator('button.context-item').press('Escape');assert not snap()['menu'] and snap()['focus']=='trigger',snap()
  frame.locator('#trigger').click();frame.locator('button.context-item').click();assert snap()['menuActions']==1 and not snap()['menu']
  frame.locator('#trigger').click();frame.locator('#next').focus();frame.locator('#next').press('Enter');assert snap()['actions']==2 and not snap()['menu']
+ # A genuine focus transfer to the parent frame has no child pointer/click.
+ frame.locator('#trigger').click();assert snap()['menu']
+ page.locator('#host').click()
+ assert not snap()['menu'] and page.evaluate("window.hostClicks===1 && document.activeElement.id==='host'"),snap()
+ # Non-focusable host canvas also transfers focus to the parent; never restore focus into the panel.
+ frame.locator('#trigger').click();assert snap()['menu']
+ page.locator('#hostblank').click()
+ assert not snap()['menu'] and page.evaluate("document.activeElement.tagName!=='IFRAME'"),snap()
+ # An internal focus change is not a window blur; temporary menus stay open.
+ frame.locator('#trigger').click();assert snap()['menu']
+ frame.locator('#trigger').focus();frame.locator('button.context-item').focus();assert snap()['menu'],snap()
+ # OS-level window blur is the same dismissal signal; returning can open again.
+ frame.evaluate("window.dispatchEvent(new Event('blur'))");assert not snap()['menu']
+ frame.locator('#trigger').click();assert snap()['menu']
+ frame.locator('button.context-item').press('Escape');assert not snap()['menu'] and snap()['focus']=='trigger'
  # Settings inside click and native picker events do not close.
  frame.evaluate("openSetting('main')")
  frame.get_by_role('button',name='Inside button').click();assert snap()['settingsMode']=='main' and snap()['actions']==3
@@ -59,5 +74,5 @@ with sync_playwright() as pw:
  # Picker/other floating overlay belongs to settings. Closing it never closes the settings page.
  frame.evaluate("openSetting('main');popup()");frame.get_by_role('button',name='Close chooser').click();assert snap()['settingsMode']=='main' and not snap()['choice']
  frame.locator('#blank').click();frame.wait_for_function("snapshot().settingsMode===''")
- print(json.dumps({'passed':True,'checks':['outside real button click exactly once','same trigger toggle','Esc focus restored','menu item invokes','keyboard outside button invokes','inside settings/picker retained','parent iframe click has no panel click','clean outside button invokes then dismisses','dirty action gated','continue retains draft','discard resets','flow/import dirty gated','chooser closes not settings','blank closes'], 'boundary':'iframe host click is not delivered; blur alone is not dismissal'},ensure_ascii=False))
+ print(json.dumps({'passed':True,'checks':['outside real button click exactly once','same trigger toggle','Esc focus restored','menu item invokes','keyboard outside button invokes','inside settings/picker retained','parent host button dismisses menu and keeps focus','host blank dismisses menu','internal focus keeps menu open','window blur closes and reopens','parent iframe click retains settings draft','clean outside button invokes then dismisses','dirty action gated','continue retains draft','discard resets','flow/import dirty gated','chooser closes not settings','blank closes'], 'boundary':'iframe focus transfer dismisses only ephemeral menus; settings drafts remain protected'},ensure_ascii=False))
  b.close()

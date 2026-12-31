@@ -9,8 +9,8 @@ function closeGroupMenu(restore = true) {
     if (restore) old.trigger.focus();
   }
 }
-// Non-modal menus exist inside this document only. Closing on a genuine outside
-// pointer/click never captures the intended action of another control.
+// Non-modal menus dismiss on outside interaction without swallowing the action.
+// In-frame clicks bubble here; host-frame clicks may only transfer window focus.
 function dismissOverflowOnOutside(event) {
   if (!groupMenu || !(event.target instanceof Node)) return;
   const overlay = document.getElementById('group-menu-overlay');
@@ -20,6 +20,11 @@ function dismissOverflowOnOutside(event) {
 }
 document.addEventListener('pointerdown', dismissOverflowOnOutside, true);
 document.addEventListener('click', dismissOverflowOnOutside, true);
+// Window blur (not descendant focusout) covers host focus transfers. Never
+// restore the trigger or steal the host click, and leave guarded settings drafts alone.
+window.addEventListener('blur', () => {
+  if (groupMenu) closeGroupMenu(false);
+});
 
 function openMenuSurface(kind, label, ev, anchor) {
   if (busy) return null;
