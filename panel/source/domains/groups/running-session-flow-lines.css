@@ -1,14 +1,32 @@
-/* Jade glint: one tiny local branch highlight, never a moving whole-tree overlay. */
+/* A small green ribbon runs along the working row's curved elbow only. */
 :root {
-  --flow-jade: #187d6c;
+  --flow-jade: #20814f;
+  --flow-jade-tail: #31a567;
+  --flow-jade-head: #199451;
 }
 :root.dark {
-  --flow-jade: #79c8b9;
+  --flow-jade: #54b782;
+  --flow-jade-tail: #53bc7f;
+  --flow-jade-head: #8ce5a9;
 }
 
-/* Keep the existing thin group trunk; only this working row's own branch gains color. */
+/* Existing group trunk stays quiet. A fine green connection and terminal dot
+   identify a working row even when its moving ribbon is outside the view budget. */
 :root[data-flow='true'] #list section.g > .row[data-flow-running='true']::after {
-  border-top-color: color-mix(in srgb, var(--flow-jade) 76%, var(--tree));
+  top: calc(50% - 2.5px);
+  width: 12px;
+  height: 5px;
+  border: 0;
+  background:
+    radial-gradient(circle at calc(100% - 2px) center, var(--flow-jade) 0 1.25px, transparent 1.9px),
+    linear-gradient(90deg, color-mix(in srgb, var(--flow-jade) 46%, var(--tree)), var(--flow-jade)) left
+      center / 10px 1px no-repeat;
+}
+
+@property --jade-flow-position {
+  syntax: '<number>';
+  inherits: true;
+  initial-value: 58;
 }
 .flow-glint {
   display: none;
@@ -18,45 +36,71 @@
   display: block;
   position: absolute;
   pointer-events: none;
-  top: calc(50% - 1px);
-  left: -10px;
-  width: 3px;
-  height: 3px;
-  border-radius: 50%;
-  background: var(--flow-jade);
+  top: calc(50% - 15px);
+  left: -11px;
+  width: 15px;
+  height: 19px;
+  overflow: visible;
   opacity: 0;
   animation: jade-branch-glint 4.2s linear infinite;
   animation-delay: var(--flow-delay, 0s);
 }
 
-/* Travel down the tiny local trunk segment and then into that row. The long
-   quiet tail is intentional; no white flash, glow, repeated dashes or shadow. */
+/* Four short local strokes share ONE registered position animation. The 2px
+   ribbon has a real spatial gradient, progressively brighter leading segments,
+   and a low-opacity 4px halo (no blurred filter or whole-list repaint region). */
+.flow-glint path {
+  fill: none;
+  stroke-width: 2px;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.flow-glint stop {
+  stop-color: var(--flow-jade-tail);
+}
+.flow-ribbon-halo {
+  stroke: var(--flow-jade-tail);
+  stroke-width: 4px !important;
+  stroke-dasharray: 58 142;
+  stroke-dashoffset: var(--jade-flow-position);
+  opacity: 0.14;
+}
+.flow-ribbon-tail {
+  stroke-dasharray: 58 142;
+  stroke-dashoffset: var(--jade-flow-position);
+}
+.flow-ribbon-mid {
+  stroke: var(--flow-jade-tail);
+  stroke-dasharray: 36 164;
+  stroke-dashoffset: calc(var(--jade-flow-position) - 22);
+  opacity: 0.74;
+}
+.flow-ribbon-head {
+  stroke: var(--flow-jade-head);
+  stroke-dasharray: 12 188;
+  stroke-dashoffset: calc(var(--jade-flow-position) - 46);
+}
 @keyframes jade-branch-glint {
   0% {
-    opacity: 0;
-    transform: translate(0, -12px);
+    --jade-flow-position: 58;
+    opacity: 0.15;
   }
-  10% {
-    opacity: 0.78;
-    transform: translate(0, -9px);
+  16% {
+    opacity: 1;
   }
-  27% {
-    opacity: 0.9;
-    transform: translate(0, 0);
-  }
-  47% {
+  62% {
+    --jade-flow-position: -100;
     opacity: 0.82;
-    transform: translate(9px, 0);
   }
-  59%,
+  69%,
   100% {
+    --jade-flow-position: -100;
     opacity: 0;
-    transform: translate(9px, 0);
   }
 }
 
 /* State remains readable even with flow disabled, but running rows never add
-   three independent wave animations on top of the branch glint. */
+   three independent wave animations on top of the branch ribbon. */
 #list section.g .row .status-dot.working .status-wave i,
 #list section.g .grp-state-dot.working {
   animation: none !important;

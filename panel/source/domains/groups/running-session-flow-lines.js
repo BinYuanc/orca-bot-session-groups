@@ -68,8 +68,49 @@ function setFlowLines(on) {
   syncFlowLines();
 }
 
+// A fixed, small elbow follows this row's existing tree branch; no screen-space geometry.
+let flowGradientSerial = 0;
+function createFlowRibbon() {
+  const ns = 'http://www.w3.org/2000/svg';
+  const element = (type, attrs) => {
+    const el = document.createElementNS(ns, type);
+    for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+    return el;
+  };
+  const svg = element('svg', {
+    class: 'flow-glint',
+    viewBox: '0 0 15 19',
+    'aria-hidden': 'true',
+    focusable: 'false',
+  });
+  const id = 'flow-ribbon-gradient-' + ++flowGradientSerial;
+  const defs = element('defs', {});
+  const gradient = element('linearGradient', {
+    id,
+    gradientUnits: 'userSpaceOnUse',
+    x1: '2',
+    y1: '1',
+    x2: '12',
+    y2: '15',
+  });
+  gradient.append(
+    element('stop', { offset: '0%', 'stop-opacity': '.28' }),
+    element('stop', { offset: '55%', 'stop-opacity': '.68' }),
+    element('stop', { offset: '100%', 'stop-opacity': '.95' }),
+  );
+  defs.append(gradient);
+  svg.append(defs);
+  const path = 'M2 1 V10 Q2 15 7 15 H12';
+  for (const kind of ['halo', 'tail', 'mid', 'head']) {
+    const attrs = { class: 'flow-ribbon-' + kind, d: path, pathLength: '100' };
+    if (kind === 'tail') attrs.stroke = 'url(#' + id + ')';
+    svg.append(element('path', attrs));
+  }
+  return svg;
+}
+
 // Browser-native viewport observations avoid synchronous row geometry reads.
-// Keep only eight single glints alive: selected > first per group > other visible rows.
+// Keep only eight local ribbons alive: selected > first per group > other visible rows.
 function selectFlowGlints() {
   if (!flowMotionActive()) {
     stopFlowObserver();
@@ -94,8 +135,7 @@ function selectFlowGlints() {
   }
   for (const row of chosen) {
     if (flowGlints.has(row)) continue;
-    const dot = tag('span', 'flow-glint');
-    dot.setAttribute('aria-hidden', 'true');
+    const dot = createFlowRibbon();
     // Stagger by the target identity, not list index, so reorder/scroll does not churn animation.
     let phase = 0;
     for (const ch of row.dataset.chat || '') phase = (phase * 31 + ch.charCodeAt(0)) | 0;

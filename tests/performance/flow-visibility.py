@@ -12,6 +12,7 @@ import tempfile
 
 parser = argparse.ArgumentParser(description="Jade branch visibility and lifecycle probe")
 parser.add_argument("--root", type=Path, default=Path(__file__).resolve().parents[2])
+parser.add_argument("--gif", action="store_true", help="Capture a live synthetic Chromium animation GIF")
 args = parser.parse_args()
 root = args.root.resolve()
 p = root / "panel/source"
@@ -83,13 +84,19 @@ with sync_playwright() as pw:
   ms=page.evaluate('(x)=>setupRows(...x)',[n,v]);ready();state=info()
   assert 0<state['glints']==min(8,state['visible']) and state['glintDOM']==state['glints'] and state['svg']==0
   assert state['geometryReads']==state['flowRAF']==state['flowIntervals']==state['oldRefs']==state['deadObserved']==0,state
-  assert all(x=='jade-branch-glint' for x in state['cssAnims']),state
+  assert len(state['cssAnims'])==state['glints'] and all(x=='jade-branch-glint' for x in state['cssAnims']),state
+  ribbons=page.evaluate("""()=>[...list.querySelectorAll('svg.flow-glint')].map(s=>({paths:s.querySelectorAll('path').length,gradient:!!s.querySelector('linearGradient'),head:getComputedStyle(s.querySelector('.flow-ribbon-head')).stroke,track:s.querySelector('path').getAttribute('d')}))""")
+  assert len(ribbons)==state['glints'] and all(x['paths']==4 and x['gradient'] and 'Q' in x['track'] for x in ribbons),ribbons
   assert state['workingStatus']==state['mounted'],state
   if v:assert state['mounted']<100 and state['running']==state['mounted'],state
   selected=page.evaluate('selectLastVisible()')
   assert selected in info()['glintIDs']
   checks[str(n)]={'syncMs':ms,**state}
   if v:
+   # Sample real browser frames with 1000 logical working rows, not a JS animation substitute.
+   checks['1000-frame-sample']=page.evaluate("""async()=>{const times=[],positions=[];const ribbon=list.querySelector('.flow-glint');const start=performance.now();await new Promise(resolve=>{function tick(t){times.push(t);if(times.length%30===1)positions.push(getComputedStyle(ribbon).getPropertyValue('--jade-flow-position'));if(t-start<2600)requestAnimationFrame(tick);else resolve()}requestAnimationFrame(tick)});const deltas=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);return {samples:deltas.length,p95Ms:deltas[Math.min(deltas.length-1,Math.ceil(deltas.length*.95)-1)],maxMs:deltas.at(-1),positions,animationCount:list.getAnimations({subtree:true}).filter(a=>a.animationName==='jade-branch-glint').length}}""")
+   sample=checks['1000-frame-sample']
+   assert sample['samples']>30 and len(set(sample['positions']))>1 and sample['animationCount']<=8,sample
    before=set(info()['glintIDs']);page.evaluate('virtualScroll()');page.wait_for_function("info().glints>0 && info().oldRefs===0 && info().deadObserved===0");after=info()
    assert not before.intersection(after['glintIDs']) and after['unobserved']>0 and after['activeObserved']<100,after
    checks['virtual-unmount']={'before':list(before),'after':after['glintIDs'],'unobserved':after['unobserved'],'oldRefs':after['oldRefs'],'observerDeadRefs':after['deadObserved']}
@@ -121,6 +128,22 @@ with sync_playwright() as pw:
   page.evaluate("""x=>{document.documentElement.className=x[0];document.getElementById('pixel-header').dataset.scene=x[1];for(const a of list.getAnimations({subtree:true}))if(a.animationName==='jade-branch-glint'){a.currentTime=4200+1400+a.effect.getTiming().delay;a.pause()}}""",[theme,scene])
   page.screenshot(path=str(output/(theme+'-jade-branch.png')))
  checks['screenshots']=[str(output/'light-jade-branch.png'),str(output/'dark-jade-branch.png')]
+ if args.gif:
+  import io
+  import time
+  from PIL import Image
+  page.evaluate("""()=>{for(const a of list.getAnimations({subtree:true}))if(a.animationName==='jade-branch-glint'){a.currentTime=0;a.play()}}""")
+  frames=[]
+  start=time.monotonic()
+  for i in range(42):
+   wait=start+i/12-time.monotonic()
+   if wait>0: time.sleep(wait)
+   frame=page.screenshot(clip={'x':8,'y':114,'width':365,'height':380})
+   frames.append(Image.open(io.BytesIO(frame)).convert('RGB'))
+  gif=output/'live-jade-flow.gif'
+  frames[0].save(gif,save_all=True,append_images=frames[1:],duration=83,loop=0,optimize=True)
+  checks['gif']=str(gif)
+
  (output/'receipt.json').write_text(json.dumps(checks,indent=2,ensure_ascii=False),encoding='utf8')
  print(json.dumps(checks,ensure_ascii=False))
  browser.close()
