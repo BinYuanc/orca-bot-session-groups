@@ -1,8 +1,26 @@
+let statusRefreshStartedAt = 0,
+  statusPaintPending = false;
 function updateStatus() {
+  statusPaintPending = true;
+  if (document.hidden) return;
   renderDecor();
   if (sortDrag) return;
-  if (!view || busy || settingsMode || hiddenMode || jumpMode || aboutMode || edit || menu || organizing)
+  if (
+    !view ||
+    busy ||
+    settingsMode ||
+    hiddenMode ||
+    jumpMode ||
+    aboutMode ||
+    edit ||
+    menu ||
+    choice ||
+    groupMenu ||
+    topMenu ||
+    organizing
+  )
     return;
+  statusPaintPending = false;
   if (reminderMode) {
     drawReminderPage();
     return;
@@ -14,7 +32,8 @@ function updateStatus() {
     return;
   }
   const anchor = visibleAnchor(),
-    row = anchor && [...list.querySelectorAll('[data-chat]')].find((e) => e.dataset.chat === anchor.chat),
+    row =
+      anchor && [...list.querySelectorAll('[data-chat]')].find((e) => e.dataset.chat === anchor.chat),
     top = row?.getBoundingClientRect().top;
   drawWaiting();
   for (const e of list.querySelectorAll('.row[data-chat]')) {
@@ -32,9 +51,10 @@ function updateStatus() {
 async function refreshStatus(force = false) {
   if (refreshing || !view || document.hidden || aboutMode) return;
   refreshing = true;
+  statusRefreshStartedAt = Date.now();
   const run = ++statusEpoch,
     scope = current;
-  updateStatus();
+  if (!statusFresh()) updateStatus();
   try {
     const snap = await api('status', { force });
     if (run !== statusEpoch) return;
@@ -47,6 +67,7 @@ async function refreshStatus(force = false) {
     if (run === statusEpoch) {
       refreshing = false;
       updateStatus();
+      runtimePorts.statusRefreshSettled();
     }
   }
 }

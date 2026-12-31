@@ -1,6 +1,7 @@
 runtimePorts.closeChoice = closeChoice;
 runtimePorts.draw = renderPanel;
 runtimePorts.renderDecor = renderHeaderDecor;
+runtimePorts.statusRefreshSettled = liveStatusSettled;
 bots.addEventListener(
   'wheel',
   (e) => {
@@ -23,9 +24,7 @@ $('bento-toggle').onclick = () => {
 $('jump').onclick = () => {
   if (!busy) goJump();
 };
-setInterval(() => {
-  if (!document.hidden && !busy) refreshStatus();
-}, 45000);
+syncLiveRefreshVisibility();
 $('add').append(icon('plus'));
 $('options').append(icon('sliders'));
 $('options').onclick = (e) => {

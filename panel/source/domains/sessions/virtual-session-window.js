@@ -9,6 +9,13 @@ function resetVirtualSessionWindows() {
   virtualSessionGroups.clear();
   virtualSessionTargets.clear();
 }
+function unregisterVirtualSessionGroup(wrap) {
+  const group = virtualSessionGroups.get(wrap);
+  if (!group) return;
+  virtualSessionGroups.delete(wrap);
+  for (const c of group.rows)
+    if (virtualSessionTargets.get(c.id)?.group === group) virtualSessionTargets.delete(c.id);
+}
 function virtualSessionStride() {
   const style = getComputedStyle(document.documentElement);
   return (
@@ -16,7 +23,14 @@ function virtualSessionStride() {
     parseFloat(style.getPropertyValue('--virtual-row-gap'))
   );
 }
-function registerVirtualSessionGroup(wrap, head, g, rows, groups, pinnedCount = sessionPinnedPrefix(rows)) {
+function registerVirtualSessionGroup(
+  wrap,
+  head,
+  g,
+  rows,
+  groups,
+  pinnedCount = sessionPinnedPrefix(rows),
+) {
   wrap.dataset.virtual = 'true';
   wrap.dataset.logicalRows = String(rows.length);
   const group = {
@@ -172,4 +186,6 @@ list.addEventListener('keydown', (e) => {
   (e.shiftKey ? there.at(-1) : there[0])?.focus();
   e.preventDefault();
 });
-window.addEventListener('resize', scheduleVirtualSessionWindows, { passive: true });
+window.addEventListener('resize', scheduleVirtualSessionWindows, {
+  passive: true,
+});

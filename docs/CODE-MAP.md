@@ -11,6 +11,7 @@
 | 换天空图、时间、星空/流星 | `sky/` | `pixel-landscape-painter.js`、`banner-animation-and-style-switch.js`、`scene-artwork.css`、`task-completion-meteor.css` | `preferences/`；纯状态判定 `foundation/scene-and-mascot-state.js`（面板） |
 | 会话分组/排序/拖拽 | `groups/` | `apply-group-change.js`、`group-settings-menu.js`、`drag-reorder-groups-and-sessions.js`、`session-order-and-fold.js` | `groups/` |
 | 会话显示/主聊天/隐藏/批量整理 | `sessions/` | `home-and-session-row.js`、`open-and-select-session.js`、`hidden-sessions-page.js`、`bulk-organize-and-undo.js` | `sessions/`、`groups/` |
+| 新会话同步、状态刷新时钟 | `app/` | `live-session-refresh.js`（5/20秒及隐藏暂停）、`session-tree-reconciliation.js`（增量树与锚点）；目录复用 groups.view，状态复用 groups.status | `sessions/`、`status/` |
 | 运行状态/等你提醒 | `status/` | `refresh-session-status.js`、`session-status-indicators.js`、`waiting-reminder-actions.js` | `status/` |
 | Bento 总览 | `bento/` | `overview-cards.js`、`overview-cards.css` | 复用 `status/`、`shortcuts/` |
 | 1–9 编号/快捷键 | `shortcuts/` | `numbered-session-navigation.js`、`jump-request-feedback.js` | `shortcuts/` |

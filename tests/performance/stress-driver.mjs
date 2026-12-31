@@ -40,6 +40,16 @@ const server=createServer(async(req,res)=>{
  try{let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>2e6)throw Error('fixture request too large')}const {name,p}=JSON.parse(raw)
  if(name==='fixtureSlow'){slow=!!p.active;send({ok:true});return}
  if(name==='fixtureCycle'){const i=Number(p.bot),bot=bots[i];if(!bot||!Number.isInteger(i))throw Error('invalid fixture bot');items[bot.name]=p.clear?[]:[{uid:'wait-'+i+'-'+String(p.episode),status:'needs_you',chat:{id:rows[bot.name][2].id},snoozedUntil:null,closedAt:null}];send({ok:true});return}
+
+ if(name==='fixtureNativeChange'){
+  const bot=bots[Number(p.bot||0)];if(!bot)throw Error('invalid fixture bot');
+  if(p.add)rows[bot.name].push({id:p.add,title:'New native session',lastActivityAt:Date.now()});
+  if(p.remove)rows[bot.name]=rows[bot.name].filter(c=>c.id!==p.remove);
+  if(p.touch){const c=rows[bot.name].find(c=>c.id===p.touch);if(c)c.lastActivityAt=Date.now()}
+  if(p.finish){for(const a of agents){a.state='done';a.mainAgentState='done';a.updatedAt=Date.now()}for(const b of bots)items[b.name]=[]}
+  if(p.working){const a=agents.find(a=>a.orcaSessionId===p.working);if(a){a.state='working';a.mainAgentState='working';a.updatedAt=Date.now()}}
+  send({ok:true});return
+ }
  if(name==='fixtureState'){send({ok:true,data:{group:g,rows:M,bots:N}});return}
  if(!Object.hasOwn(api,name)||typeof api[name]!=='function')throw Error('Unknown worker API '+name)
  count(rpcCalls,name);const start=performance.now();const result=await api[name](p);events.push({name,ms:performance.now()-start,bot:p?.bot});send({ok:true,data:result})

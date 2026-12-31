@@ -13,6 +13,7 @@ function drawHome(c) {
   r.append(o);
   p.append(r);
   list.append(p);
+  return p;
 }
 function drawRow(wrap, g, c, index, length, groups, pinnedCount = 0) {
   const origin = current,

@@ -74,7 +74,7 @@ let current = '',
   titleText = '',
   titleActive = false;
 const api = (name, p = {}) => window.orca.plugin.request('groups.' + name, p);
-const runtimePorts = { closeChoice: () => {}, draw: () => {}, renderDecor: () => {} };
+const runtimePorts = { closeChoice: () => {}, draw: () => {}, renderDecor: () => {}, statusRefreshSettled: () => {} };
 function draw() {
   return runtimePorts.draw();
 }

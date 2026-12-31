@@ -25,6 +25,6 @@ document.addEventListener('visibilitychange', () => {
   decorTracker?.reset();
   stopMeteor();
   renderDecor();
-  if (!document.hidden) refreshStatus();
+  syncLiveRefreshVisibility();
 });
 setInterval(sceneTick, 30000);

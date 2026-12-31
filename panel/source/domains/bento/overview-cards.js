@@ -57,7 +57,7 @@ function drawBento() {
   const preview = (key, items) => [items.length, items.slice(0, bentoExpand.has(key) ? items.length : 6)],
     sig = JSON.stringify([
       fresh,
-      refreshing,
+      !fresh && refreshing,
       statusSnap?.partial,
       coverage?.chatsComplete,
       rows.some((c) => c.hidden === null),

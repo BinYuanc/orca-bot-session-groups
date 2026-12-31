@@ -5739,7 +5739,7 @@ let current = '',
   titleText = '',
   titleActive = false;
 const api = (name, p = {}) => window.orca.plugin.request('groups.' + name, p);
-const runtimePorts = { closeChoice: () => {}, draw: () => {}, renderDecor: () => {} };
+const runtimePorts = { closeChoice: () => {}, draw: () => {}, renderDecor: () => {}, statusRefreshSettled: () => {} };
 function draw() {
   return runtimePorts.draw();
 }
@@ -6588,7 +6588,7 @@ document.addEventListener('visibilitychange', () => {
   decorTracker?.reset();
   stopMeteor();
   renderDecor();
-  if (!document.hidden) refreshStatus();
+  syncLiveRefreshVisibility();
 });
 setInterval(sceneTick, 30000);
 async function jumpRpc(name, p = {}, ms = 32000) {
@@ -7252,7 +7252,13 @@ function groupColor(id) {
 function elapsed(t) {
   if (!Number.isSafeInteger(t) || t < 946684800000 || t > Date.now() + 60000) return '';
   let m = Math.max(0, Math.floor((Date.now() - t) / 60000));
-  return m < 1 ? 'now' : m < 60 ? m + 'm' : m < 1440 ? Math.floor(m / 60) + 'h' : Math.floor(m / 1440) + 'd';
+  return m < 1
+    ? 'now'
+    : m < 60
+      ? m + 'm'
+      : m < 1440
+        ? Math.floor(m / 60) + 'h'
+        : Math.floor(m / 1440) + 'd';
 }
 function heatLevel(t) {
   if (!Number.isSafeInteger(t) || t < 946684800000) return 'cool';
@@ -7264,6 +7270,7 @@ function timeNode(t) {
   const label = elapsed(t);
   if (!label) return null;
   const e = tag('span', 'meta', label);
+  e.dataset.activityAt = String(t);
   e.dataset.heat = heatLevel(t);
   e.dataset.tip = new Date(t).toLocaleString('zh-CN');
   return e;
@@ -7271,6 +7278,25 @@ function timeNode(t) {
 function appendTime(parent, t) {
   const e = timeNode(t);
   if (e) parent.append(e);
+}
+
+function syncActivityTimes() {
+  for (const node of list.querySelectorAll('[data-activity-at]')) {
+    const at = Number(node.dataset.activityAt),
+      text = elapsed(at),
+      heat = heatLevel(at);
+    if (node.textContent !== text) node.textContent = text;
+    if (node.dataset.heat !== heat) node.dataset.heat = heat;
+  }
+}
+
+function patchActivityTime(parent, at) {
+  if (!parent) return;
+  const old = parent.querySelector(':scope > [data-activity-at]'),
+    next = timeNode(at);
+  if (old && next) old.replaceWith(next);
+  else if (old) old.remove();
+  else if (next) parent.append(next);
 }
 function say(t, err = false, ok = false) {
   status.textContent = t;
@@ -7698,7 +7724,7 @@ function drawBento() {
   const preview = (key, items) => [items.length, items.slice(0, bentoExpand.has(key) ? items.length : 6)],
     sig = JSON.stringify([
       fresh,
-      refreshing,
+      !fresh && refreshing,
       statusSnap?.partial,
       coverage?.chatsComplete,
       rows.some((c) => c.hidden === null),
@@ -8216,11 +8242,29 @@ function syncGroupIndicators() {
     } else dot?.remove();
   }
 }
+let statusRefreshStartedAt = 0,
+  statusPaintPending = false;
 function updateStatus() {
+  statusPaintPending = true;
+  if (document.hidden) return;
   renderDecor();
   if (sortDrag) return;
-  if (!view || busy || settingsMode || hiddenMode || jumpMode || aboutMode || edit || menu || organizing)
+  if (
+    !view ||
+    busy ||
+    settingsMode ||
+    hiddenMode ||
+    jumpMode ||
+    aboutMode ||
+    edit ||
+    menu ||
+    choice ||
+    groupMenu ||
+    topMenu ||
+    organizing
+  )
     return;
+  statusPaintPending = false;
   if (reminderMode) {
     drawReminderPage();
     return;
@@ -8232,7 +8276,8 @@ function updateStatus() {
     return;
   }
   const anchor = visibleAnchor(),
-    row = anchor && [...list.querySelectorAll('[data-chat]')].find((e) => e.dataset.chat === anchor.chat),
+    row =
+      anchor && [...list.querySelectorAll('[data-chat]')].find((e) => e.dataset.chat === anchor.chat),
     top = row?.getBoundingClientRect().top;
   drawWaiting();
   for (const e of list.querySelectorAll('.row[data-chat]')) {
@@ -8250,9 +8295,10 @@ function updateStatus() {
 async function refreshStatus(force = false) {
   if (refreshing || !view || document.hidden || aboutMode) return;
   refreshing = true;
+  statusRefreshStartedAt = Date.now();
   const run = ++statusEpoch,
     scope = current;
-  updateStatus();
+  if (!statusFresh()) updateStatus();
   try {
     const snap = await api('status', { force });
     if (run !== statusEpoch) return;
@@ -8265,6 +8311,7 @@ async function refreshStatus(force = false) {
     if (run === statusEpoch) {
       refreshing = false;
       updateStatus();
+      runtimePorts.statusRefreshSettled();
     }
   }
 }
@@ -10089,6 +10136,7 @@ function drawHome(c) {
   r.append(o);
   p.append(r);
   list.append(p);
+  return p;
 }
 function drawRow(wrap, g, c, index, length, groups, pinnedCount = 0) {
   const origin = current,
@@ -10184,6 +10232,13 @@ function resetVirtualSessionWindows() {
   virtualSessionGroups.clear();
   virtualSessionTargets.clear();
 }
+function unregisterVirtualSessionGroup(wrap) {
+  const group = virtualSessionGroups.get(wrap);
+  if (!group) return;
+  virtualSessionGroups.delete(wrap);
+  for (const c of group.rows)
+    if (virtualSessionTargets.get(c.id)?.group === group) virtualSessionTargets.delete(c.id);
+}
 function virtualSessionStride() {
   const style = getComputedStyle(document.documentElement);
   return (
@@ -10191,7 +10246,14 @@ function virtualSessionStride() {
     parseFloat(style.getPropertyValue('--virtual-row-gap'))
   );
 }
-function registerVirtualSessionGroup(wrap, head, g, rows, groups, pinnedCount = sessionPinnedPrefix(rows)) {
+function registerVirtualSessionGroup(
+  wrap,
+  head,
+  g,
+  rows,
+  groups,
+  pinnedCount = sessionPinnedPrefix(rows),
+) {
   wrap.dataset.virtual = 'true';
   wrap.dataset.logicalRows = String(rows.length);
   const group = {
@@ -10347,7 +10409,9 @@ list.addEventListener('keydown', (e) => {
   (e.shiftKey ? there.at(-1) : there[0])?.focus();
   e.preventDefault();
 });
-window.addEventListener('resize', scheduleVirtualSessionWindows, { passive: true });
+window.addEventListener('resize', scheduleVirtualSessionWindows, {
+  passive: true,
+});
 function stopAbout() {
   if (aboutCleanup) {
     aboutCleanup();
@@ -10652,7 +10716,7 @@ function drawAbout() {
   stage.setAttribute('role', 'img');
   stage.setAttribute('aria-label', text);
   stage.append(tag('div', 'about-plain', text));
-  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.5.0"));
+  page.append(stage, tag('div', 'about-version', '会话分组 · v' + "0.5.1"));
   const edit = tag('div', 'about-editor');
   if (aboutEditing) {
     const input = tag('input', 'about-input');
@@ -12514,6 +12578,253 @@ function settingsPage() {
     );
   }
 }
+// Shared tree layout for initial renders and native-directory reconciliation.
+const sessionGroupRenderKeys = new WeakMap(),
+  sessionGroupRenderData = new WeakMap(),
+  sessionRowRenderKeys = new WeakMap(),
+  sessionHomeRenderKeys = new WeakMap();
+
+function sessionTreeLayout() {
+  const s = view.state,
+    links = new Map(s.links.map((l) => [l.chat, l.group]));
+  let gs = s.groups.slice();
+  const visible = visibleChats(),
+    ordinary = visible.filter((c) => !c.home),
+    byGroup = new Map();
+  for (const c of ordinary) {
+    const gid = links.get(c.id) || null;
+    if (!byGroup.has(gid)) byGroup.set(gid, []);
+    byGroup.get(gid).push(c);
+  }
+  if (prefs.groupSort === 'recent') {
+    const latest = (g) =>
+      (byGroup.get(g.id) || []).reduce((maximum, c) => Math.max(maximum, c.lastActivityAt || 0), 0);
+    gs.sort((a, b) => latest(b) - latest(a));
+  }
+  gs.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
+  const groups = [...gs, { id: null, name: '未分组', fold: !s.unfolded }].map((g) => ({
+    ...g,
+    fold: prefs.rememberFold ? g.fold : (localFold.get(g.id ?? '_none') ?? false),
+  }));
+  return { visible, groups, byGroup };
+}
+function renderSessionGroup(g, rows, groups, oldWrap = null) {
+  const origin = current,
+    ticket = serial,
+    live = () => !busy && current === origin && serial === ticket;
+  const wrap = tag('section', 'g');
+  const oldWasVirtual = oldWrap && !!virtualSessionGroup(oldWrap);
+  if (oldWasVirtual) unregisterVirtualSessionGroup(oldWrap);
+  wrap.dataset.group = g.id || '';
+  wrap.dataset.pinned = String(!!g.pinned);
+  wrap.dataset.closed = String(g.fold);
+  if (g.id) {
+    wrap.dataset.color = g.color && g.color !== 'auto' ? g.color : groupColor(g.id);
+    if (customColor(g.color)) {
+      wrap.dataset.custom = 'true';
+      wrap.style.setProperty('--custom-color', g.color);
+    }
+  }
+  const pinnedCount = sessionPinnedPrefix(rows);
+  const h = tag('div', 'ghead'),
+    fold = btn('', () => toggleFold(g), 'fold', (g.fold ? '▸ ' : '▾ ') + g.name);
+  fold.removeAttribute('title');
+  fold.setAttribute('aria-expanded', String(!g.fold));
+  const tile = tag('span', 'group-icon');
+  tile.append(icon(g.id ? (g.icon ?? 'folder') : 'layers'));
+  if (g.id && g.icon === '') tile.hidden = true;
+  fold.append(icon(g.fold ? 'right' : 'down', 'arrow'), tile, tag('span', 'name', g.name));
+  h.append(fold);
+  if (g.pinned) {
+    const pin = tag('span', 'group-pin');
+    pin.dataset.tip = '已置顶分组';
+    pin.append(icon('pin'));
+    h.append(pin);
+  }
+  const latestChat = rows.reduce((latest, c) => (!latest || recent(c, latest) < 0 ? c : latest), null),
+    latest = latestChat?.lastActivityAt || 0;
+  if (g.fold) {
+    if (latestChat) {
+      const pv = sessionTitleNode('span', 'fold-preview', latestChat);
+      pv.dataset.tip = '最新：' + (pv.dataset.tip || sessionDisplayTitle(latestChat));
+      delete pv.dataset.truncTip;
+      h.append(pv);
+    }
+    appendTime(h, latest);
+  }
+  if (prefs.showCount) fold.append(tag('span', 'count', String(rows.length)));
+  if (g.id) {
+    if (prefs.groupSort === 'manual' && !organizing) h.append(makeGrip('group', wrap, g));
+    let trigger;
+    const gm = (e) => {
+      if (!live()) return;
+      openGroupMenu(g, e, trigger);
+    };
+    trigger = menuButton(gm, '管理 ' + g.name, false);
+    h.append(trigger);
+    h.onkeydown = (e) => {
+      if (e.key === 'F2' && live() && !e.target.matches('input,textarea')) {
+        e.preventDefault();
+        e.stopPropagation();
+        openGroupMenu(g, e, trigger, true);
+      }
+    };
+    h.oncontextmenu = (e) => {
+      e.preventDefault();
+      gm(e);
+    };
+  }
+  wrap.append(h);
+  wrap.ondragover = (e) => {
+    if (live() && drag && drag.bot === origin) {
+      e.preventDefault();
+      wrap.classList.add('drop');
+    }
+  };
+  wrap.ondragleave = (e) => {
+    if (!wrap.contains(e.relatedTarget)) wrap.classList.remove('drop');
+  };
+  wrap.ondrop = (e) => {
+    e.preventDefault();
+    wrap.classList.remove('drop');
+    if (live() && drag && drag.bot === origin && drag.group !== g.id) {
+      const c = drag.chat;
+      drag = null;
+      change('move', g.id, { chat: c });
+    }
+  };
+  if (!g.fold) {
+    if (!rows.length) wrap.append(tag('div', 'empty', g.id ? '拖会话到这里' : '没有未分组会话'));
+    if (rows.length >= virtualSessionThreshold)
+      registerVirtualSessionGroup(wrap, h, g, rows, groups, pinnedCount);
+    else {
+      const reusable = new Map(
+        oldWrap && !oldWasVirtual
+          ? [...oldWrap.querySelectorAll(':scope > .row[data-chat]')].map((n) => [n.dataset.chat, n])
+          : [],
+      );
+      rows.forEach((c, i) => {
+        const sig = sessionRowKey(g, c, i, rows.length, pinnedCount),
+          old = reusable.get(c.id);
+        const row =
+          old && sessionRowRenderKeys.get(old) === sig && !organizing
+            ? old
+            : drawRow(wrap, g, c, i, rows.length, groups, pinnedCount);
+        if (row === old) wrap.append(row);
+        sessionRowRenderKeys.set(row, sig);
+      });
+    }
+  }
+  rememberSessionGroup(wrap, g, rows);
+  return wrap;
+}
+// No full-panel draw during a native membership update. Unchanged groups, headers and rows remain
+// connected. Rebuild only an affected group, reusing still-valid nonvirtual row nodes.
+function syncNativeSessionTree() {
+  const anchor = visibleAnchor(),
+    scroll = list.scrollTop,
+    active = document.activeElement;
+  const focusRow = active?.closest('.row[data-chat]'),
+    focusChat = focusRow?.dataset.chat,
+    focusIndex = focusRow ? [...focusRow.querySelectorAll('button,input')].indexOf(active) : -1;
+  const { visible, groups, byGroup } = sessionTreeLayout();
+  const knownHomes = new Map(
+    [...list.querySelectorAll(':scope > .pinned[data-homechat]')].map((n) => [n.dataset.homechat, n]),
+  );
+  let first = list.firstChild;
+  for (const c of visible.filter((c) => c.home)) {
+    let node = knownHomes.get(c.id);
+    if (node && sessionHomeRenderKeys.get(node) !== JSON.stringify(c)) {
+      patchActivityTime(node.querySelector('.home-open'), c.lastActivityAt);
+      sessionHomeRenderKeys.set(node, JSON.stringify(c));
+    }
+    if (!node) {
+      const next = drawHome(c);
+      sessionHomeRenderKeys.set(next, JSON.stringify(c));
+      node = next;
+    }
+    knownHomes.delete(c.id);
+    if (node !== first) list.insertBefore(node, first);
+    first = node.nextSibling;
+  }
+  for (const node of knownHomes.values()) node.remove();
+  const existing = new Map(
+    [...list.querySelectorAll(':scope > .g[data-group]')].map((n) => [n.dataset.group || null, n]),
+  );
+  let previous =
+    list.querySelector(':scope > .waiting-zone') ||
+    [...list.querySelectorAll(':scope > .pinned')].at(-1) ||
+    null;
+  for (const g of groups) {
+    const rows = orderedRows(byGroup.get(g.id) || [], g),
+      sig = sessionGroupKey(g, rows);
+    let wrap = existing.get(g.id);
+    if (!wrap || (sessionGroupRenderKeys.get(wrap) !== sig && !patchGroupTimes(wrap, g, rows))) {
+      const old = wrap;
+      wrap = renderSessionGroup(g, rows, groups, old);
+      if (old) old.replaceWith(wrap);
+    }
+    existing.delete(g.id);
+    const next = previous ? previous.nextSibling : list.firstChild;
+    if (wrap !== next) list.insertBefore(wrap, next);
+    previous = wrap;
+  }
+  for (const node of existing.values()) {
+    unregisterVirtualSessionGroup(node);
+    node.remove();
+  }
+  drawBots();
+  list.scrollTop = scroll;
+  syncVirtualSessionWindows(false);
+  if (anchor) {
+    const row = locateSessionRow(anchor.chat, anchor.offset);
+    if (row)
+      list.scrollTop +=
+        row.getBoundingClientRect().top - list.getBoundingClientRect().top - anchor.offset;
+  }
+  if (focusChat && focusIndex >= 0 && !active.isConnected) {
+    const row = [...list.querySelectorAll('.row[data-chat]')].find((n) => n.dataset.chat === focusChat);
+    row?.querySelectorAll('button,input')[focusIndex]?.focus({ preventScroll: true });
+  }
+  updateStatus();
+}
+function rememberSessionGroup(wrap, g, rows) {
+  sessionGroupRenderKeys.set(wrap, sessionGroupKey(g, rows));
+  sessionGroupRenderData.set(wrap, { g, rows });
+}
+// Native activity timestamps commonly advance while an agent runs. Keep the entire group
+// and its animation/controls connected if membership, labels, ordering and group presentation match.
+function patchGroupTimes(wrap, g, rows) {
+  const old = sessionGroupRenderData.get(wrap);
+  if (
+    !old ||
+    g.fold ||
+    JSON.stringify(old.g) !== JSON.stringify(g) ||
+    old.rows.length !== rows.length ||
+    rows.some(
+      (c, i) => c.id !== old.rows[i].id || c.title !== old.rows[i].title || c.home !== old.rows[i].home,
+    )
+  )
+    return false;
+  const virtual = virtualSessionGroup(wrap);
+  if (virtual) virtual.rows = rows;
+  const byId = new Map(rows.map((c, i) => [c.id, { c, i }]));
+  const pinnedCount = sessionPinnedPrefix(rows);
+  for (const row of wrap.querySelectorAll(':scope > .row[data-chat]')) {
+    const { c, i } = byId.get(row.dataset.chat);
+    if (c.lastActivityAt !== old.rows[i].lastActivityAt)
+      patchActivityTime(row.querySelector('.open'), c.lastActivityAt);
+    sessionRowRenderKeys.set(row, sessionRowKey(g, c, i, rows.length, pinnedCount));
+  }
+  rememberSessionGroup(wrap, g, rows);
+  return true;
+}
+function sessionGroupKey(g, rows) {
+  return JSON.stringify([g, rows]);
+}
+function sessionRowKey(g, c, i, length, pinnedCount) {
+  return JSON.stringify([c, i, length, pinnedCount, g.id]);
+}
 function renderPanel() {
   document.documentElement.dataset.flow = String(flowPreference().enabled);
   document.documentElement.dataset.density = prefs.density;
@@ -12592,126 +12903,161 @@ function renderPanel() {
     return;
   }
   drawEditor();
-  const s = view.state,
-    links = new Map(s.links.map((l) => [l.chat, l.group]));
-  let gs = s.groups.slice();
-  const visible = visibleChats(),
-    ordinary = visible.filter((c) => !c.home),
-    byGroup = new Map();
-  for (const c of ordinary) {
-    const gid = links.get(c.id) || null;
-    if (!byGroup.has(gid)) byGroup.set(gid, []);
-    byGroup.get(gid).push(c);
+  const { visible, groups, byGroup } = sessionTreeLayout();
+  for (const h of visible.filter((c) => c.home)) {
+    const home = drawHome(h);
+    sessionHomeRenderKeys.set(home, JSON.stringify(h));
   }
-  if (prefs.groupSort === 'recent') {
-    const latest = (g) =>
-      (byGroup.get(g.id) || []).reduce((maximum, c) => Math.max(maximum, c.lastActivityAt || 0), 0);
-    gs.sort((a, b) => latest(b) - latest(a));
-  }
-  gs.sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned));
-  const groups = [...gs, { id: null, name: '未分组', fold: !s.unfolded }].map((g) => ({
-    ...g,
-    fold: prefs.rememberFold ? g.fold : (localFold.get(g.id ?? '_none') ?? false),
-  }));
-  for (const h of visible.filter((c) => c.home)) drawHome(h);
   drawWaiting();
   if (organizing) drawBulk(groups);
-  for (const g of groups) {
-    const origin = current,
-      ticket = serial,
-      live = () => !busy && current === origin && serial === ticket;
-    const wrap = tag('section', 'g');
-    wrap.dataset.group = g.id || '';
-    wrap.dataset.pinned = String(!!g.pinned);
-    wrap.dataset.closed = String(g.fold);
-    if (g.id) {
-      wrap.dataset.color = g.color && g.color !== 'auto' ? g.color : groupColor(g.id);
-      if (customColor(g.color)) {
-        wrap.dataset.custom = 'true';
-        wrap.style.setProperty('--custom-color', g.color);
-      }
-    }
-    const rows = orderedRows(byGroup.get(g.id) || [], g),
-      pinnedCount = sessionPinnedPrefix(rows);
-    const h = tag('div', 'ghead'),
-      fold = btn('', () => toggleFold(g), 'fold', (g.fold ? '▸ ' : '▾ ') + g.name);
-    fold.removeAttribute('title');
-    fold.setAttribute('aria-expanded', String(!g.fold));
-    const tile = tag('span', 'group-icon');
-    tile.append(icon(g.id ? (g.icon ?? 'folder') : 'layers'));
-    if (g.id && g.icon === '') tile.hidden = true;
-    fold.append(icon(g.fold ? 'right' : 'down', 'arrow'), tile, tag('span', 'name', g.name));
-    h.append(fold);
-    if (g.pinned) {
-      const pin = tag('span', 'group-pin');
-      pin.dataset.tip = '已置顶分组';
-      pin.append(icon('pin'));
-      h.append(pin);
-    }
-    const latestChat = rows.reduce((latest, c) => (!latest || recent(c, latest) < 0 ? c : latest), null),
-      latest = latestChat?.lastActivityAt || 0;
-    if (g.fold) {
-      if (latestChat) {
-        const pv = sessionTitleNode('span', 'fold-preview', latestChat);
-        pv.dataset.tip = '最新：' + (pv.dataset.tip || sessionDisplayTitle(latestChat));
-        delete pv.dataset.truncTip;
-        h.append(pv);
-      }
-      appendTime(h, latest);
-    }
-    if (prefs.showCount) fold.append(tag('span', 'count', String(rows.length)));
-    if (g.id) {
-      if (prefs.groupSort === 'manual' && !organizing) h.append(makeGrip('group', wrap, g));
-      let trigger;
-      const gm = (e) => {
-        if (!live()) return;
-        openGroupMenu(g, e, trigger);
-      };
-      trigger = menuButton(gm, '管理 ' + g.name, false);
-      h.append(trigger);
-      h.onkeydown = (e) => {
-        if (e.key === 'F2' && live() && !e.target.matches('input,textarea')) {
-          e.preventDefault();
-          e.stopPropagation();
-          openGroupMenu(g, e, trigger, true);
-        }
-      };
-      h.oncontextmenu = (e) => {
-        e.preventDefault();
-        gm(e);
-      };
-    }
-    wrap.append(h);
-    wrap.ondragover = (e) => {
-      if (live() && drag && drag.bot === origin) {
-        e.preventDefault();
-        wrap.classList.add('drop');
-      }
-    };
-    wrap.ondragleave = (e) => {
-      if (!wrap.contains(e.relatedTarget)) wrap.classList.remove('drop');
-    };
-    wrap.ondrop = (e) => {
-      e.preventDefault();
-      wrap.classList.remove('drop');
-      if (live() && drag && drag.bot === origin && drag.group !== g.id) {
-        const c = drag.chat;
-        drag = null;
-        change('move', g.id, { chat: c });
-      }
-    };
-    if (!g.fold) {
-      if (!rows.length) wrap.append(tag('div', 'empty', g.id ? '拖会话到这里' : '没有未分组会话'));
-      if (rows.length >= virtualSessionThreshold)
-        registerVirtualSessionGroup(wrap, h, g, rows, groups, pinnedCount);
-      else rows.forEach((c, i) => drawRow(wrap, g, c, i, rows.length, groups, pinnedCount));
-    }
-    list.append(wrap);
-  }
+  for (const g of groups)
+    list.append(renderSessionGroup(g, orderedRows(byGroup.get(g.id) || [], g), groups));
   list.scrollTop = keepTop;
   syncVirtualSessionWindows(false);
   syncGroupIndicators();
   syncFlowLines();
+}
+// Visible-panel refresh. Independent membership and adaptive status clocks; neither overlaps itself.
+let liveRefreshTimer = 0,
+  liveDirectoryReading = false,
+  liveStatusTimer = 0,
+  liveStatusDirty = false,
+  liveVisibilityEpoch = 0;
+const liveRefreshMs = 5000,
+  idleStatusMs = 20000;
+
+function canSyncNativeDirectory() {
+  return (
+    !!view &&
+    !busy &&
+    !restoring &&
+    !document.hidden &&
+    !pendingBot &&
+    !sortDrag &&
+    !drag &&
+    !edit &&
+    !menu &&
+    !choice &&
+    !groupMenu &&
+    !topMenu &&
+    !organizing &&
+    !settingsMode &&
+    !jumpMode &&
+    !hiddenMode &&
+    !reminderMode &&
+    !aboutMode
+  );
+}
+async function refreshNativeDirectory() {
+  if (liveDirectoryReading || !canSyncNativeDirectory()) return false;
+  liveDirectoryReading = true;
+  const source = view,
+    bot = current,
+    ticket = serial,
+    epoch = liveVisibilityEpoch;
+  try {
+    const v = await api('view', { bot });
+    if (
+      !canSyncNativeDirectory() ||
+      view !== source ||
+      current !== bot ||
+      serial !== ticket ||
+      epoch !== liveVisibilityEpoch ||
+      !Array.isArray(v?.chats)
+    )
+      return false;
+    if (JSON.stringify(source.chats) === JSON.stringify(v.chats)) return false;
+    // Native membership is separate from plugin edits. Never apply an unrelated preference or revision
+    // from a directory read; MCP/config changes still use their existing authoritative paths.
+    view = { ...source, chats: v.chats };
+    // A rendering exception must not leave a partly applied view that never retries.
+    try {
+      if (bentoMode) drawBots();
+      else syncNativeSessionTree();
+      viewCache.set(bot, structuredClone(view));
+    } catch {
+      view = source;
+      draw();
+      return false;
+    }
+    return true;
+  } catch {
+    return false; // Keep last known good membership, retry at the next tick.
+  } finally {
+    liveDirectoryReading = false;
+  }
+}
+function scheduleLiveStatus(delay) {
+  if (liveStatusTimer) clearTimeout(liveStatusTimer);
+  liveStatusTimer = 0;
+  if (document.hidden || !view) return;
+  const snap = statusSnap,
+    active = !snap || snap.failed || snap.summary?.working > 0 || snap.summary?.needs > 0,
+    interval = liveStatusDirty ? 2500 : active ? liveRefreshMs : idleStatusMs;
+  // Anchor to the actual last attempt, including manual refresh and Bot navigation. The
+  // minimum delay avoids an immediate retry storm when the native status read is slow.
+  liveStatusTimer = setTimeout(
+    () => {
+      liveStatusTimer = 0;
+      if (document.hidden || !view) return;
+      if (busy || refreshing || aboutMode) {
+        scheduleLiveStatus(1000);
+        return;
+      }
+      liveStatusDirty = false;
+      refreshStatus(true);
+    },
+    delay ?? Math.max(1000, interval - (Date.now() - statusRefreshStartedAt)),
+  );
+}
+function liveStatusSettled() {
+  if (liveStatusDirty && view && statusCoversDirectory(current, view.chats)) liveStatusDirty = false;
+  scheduleLiveStatus();
+}
+async function liveRefreshTick(force = false) {
+  if (document.hidden || !view) return;
+  if (force) {
+    if (!busy && !refreshing && !aboutMode) refreshStatus(true);
+    else scheduleLiveStatus(1000);
+  }
+  const changed = await refreshNativeDirectory();
+  if (document.hidden) return;
+  if (changed && !statusCoversDirectory(current, view.chats)) {
+    liveStatusDirty = true;
+    if (!busy && !refreshing && !aboutMode) {
+      // A new native session can turn an otherwise idle Bot busy. Respect the worker's
+      // 2.5s force-cache window and avoid requesting the exact same stale snapshot.
+      scheduleLiveStatus(Math.max(0, 2500 - (Date.now() - statusRefreshStartedAt)));
+    }
+  }
+  if (canSyncNativeDirectory()) {
+    if (statusPaintPending) updateStatus();
+    if (!bentoMode) syncActivityTimes();
+  }
+}
+function statusCoversDirectory(bot, chats) {
+  const scope = statusSnap?.bots?.find((b) => b.bot === bot);
+  if (!statusFresh() || !scope?.chatComplete || scope.chats.length !== chats.length) return false;
+  const known = new Map(scope.chats.map((c) => [c.id, c]));
+  return chats.every((c) => {
+    const k = known.get(c.id);
+    return (
+      !!k &&
+      k.lastActivityAt === c.lastActivityAt &&
+      k.home === c.home &&
+      k.title === c.title.slice(0, 240)
+    );
+  });
+}
+function syncLiveRefreshVisibility() {
+  liveVisibilityEpoch++;
+  if (liveRefreshTimer) clearInterval(liveRefreshTimer);
+  if (liveStatusTimer) clearTimeout(liveStatusTimer);
+  liveStatusTimer = 0;
+  liveRefreshTimer = 0;
+  if (document.hidden) return;
+  liveRefreshTimer = setInterval(liveRefreshTick, liveRefreshMs);
+  if (view) liveRefreshTick(true);
 }
 // Legacy opt-out is read once only when the persisted preference is absent.
 const legacyFlowEnabled = (() => {
@@ -13481,6 +13827,7 @@ motionMedia.addEventListener('change', syncFlowLines);
 runtimePorts.closeChoice = closeChoice;
 runtimePorts.draw = renderPanel;
 runtimePorts.renderDecor = renderHeaderDecor;
+runtimePorts.statusRefreshSettled = liveStatusSettled;
 bots.addEventListener(
   'wheel',
   (e) => {
@@ -13503,9 +13850,7 @@ $('bento-toggle').onclick = () => {
 $('jump').onclick = () => {
   if (!busy) goJump();
 };
-setInterval(() => {
-  if (!document.hidden && !busy) refreshStatus();
-}, 45000);
+syncLiveRefreshVisibility();
 $('add').append(icon('plus'));
 $('options').append(icon('sliders'));
 $('options').onclick = (e) => {
