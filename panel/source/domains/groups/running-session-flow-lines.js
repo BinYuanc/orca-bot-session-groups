@@ -41,6 +41,7 @@ function applyFlowAppearance(element, preference = flowPreference(), bot = '', c
   flowStyle(element, '--flow-custom', next.color);
   flowStyle(element, '--flow-branch-mask', flowBranchMask);
   flowStyle(element, '--flow-elbow-mask', flowElbowMask);
+  flowStyle(element, '--flow-rail-mask', flowRailMask);
   if (next.colorMode === 'custom') {
     const rgb = next.color.slice(1).match(/../g).map((hex) => parseInt(hex, 16));
     // Only near-white/light and near-black/dark need a visible contrasting edge.
@@ -137,10 +138,18 @@ function flowTrackMask(includeTrunk) {
   const [ex] = flowRibbonPoint(flowRibbonTrackLength);
   const begin = includeTrunk ? `M${sx} ${sy} V${by}` : `M${sx} ${by}`;
   const curve = `${begin} A${flowRibbonRadius} ${flowRibbonRadius} 0 0 0 ${bx} ${ey} H${ex}`;
-  const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 19"><path d="${curve}" fill="none" stroke="white" stroke-width="1" stroke-linecap="butt"/></svg>`;
+  return flowSvgMask(curve, 19);
+}
+// The straight rail uses the same SVG x coordinate and 1-unit width as the
+// elbow and ribbon. Unlike CSS borders, these do not quantize their geometry
+// independently when Chromium applies a non-integer page zoom.
+function flowSvgMask(path, height, stretch = false) {
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 ${height}"${stretch ? ' preserveAspectRatio="none"' : ''}><path d="${path}" fill="none" stroke="white" stroke-width="1" stroke-linecap="butt"/></svg>`;
   return 'url("' + 'data:image/svg+xml,' + encodeURIComponent(markup) + '")';
 }
-const flowBranchMask = flowTrackMask(true), flowElbowMask = flowTrackMask(false);
+const flowBranchMask = flowTrackMask(true),
+  flowElbowMask = flowTrackMask(false),
+  flowRailMask = flowSvgMask(`M${flowRibbonPoint(0)[0]} 0 V1`, 1, true);
 
 // One closed, smoothly tapering silhouette; the round lead cap is a cubic
 // semicircle. Coordinates outside the track are clipped, rather than clamped

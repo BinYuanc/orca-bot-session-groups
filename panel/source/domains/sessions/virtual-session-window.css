@@ -24,15 +24,13 @@
 .g[data-virtual='true'] > .virtual-spacer::before {
   content: '';
   position: absolute;
-  left: 16px;
+  left: calc(var(--tree-row-indent) + var(--flow-row-left));
+  width: var(--flow-row-width);
   top: 0;
   bottom: 0;
-  border-left: 1px solid color-mix(in srgb, var(--group-color) 30%, var(--tree));
-}
-@media (max-width: 320px) {
-  .g[data-virtual='true'] > .virtual-spacer::before {
-    left: 13px;
-  }
+  background: var(--flow-track-color);
+  mask: var(--flow-rail-mask) center / 100% 100% no-repeat;
+  transition: background-color 160ms ease;
 }
 #list:has(> .g[data-virtual='true']) {
   overflow-anchor: none;

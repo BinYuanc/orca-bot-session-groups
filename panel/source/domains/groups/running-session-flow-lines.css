@@ -6,8 +6,11 @@
   --flow-session-lightness: 42%;
   --flow-duration: 4200ms;
   --flow-custom: #20814f;
-  /* Align SVG x=2 with the existing trunk left=-9, width=1. */
+  /* Every rail, elbow and light uses SVG x=2 on this fixed-width track. */
   --flow-row-left: -10.5px;
+  --flow-row-width: 15px;
+  --flow-row-height: 19px;
+  --flow-row-top: calc(50% - 15px);
 }
 :root.dark {
   --flow-neutral: #82b39b;
@@ -40,9 +43,6 @@
   #list section.g > .row[data-flow-running='true'][data-chat-color='custom'] {
   --flow-source: var(--chat-color, var(--flow-neutral));
 }
-#list section.g > .row[data-chat-color='custom']::after {
-  border-top-color: color-mix(in srgb, var(--chat-color, var(--tree)) 76%, var(--tree));
-}
 /* The entered color remains the ribbon core. Near white on light and near
    black on dark get a subtle contrasting edge and brighter head. */
 :root:not(.dark)[data-flow-color-mode='custom'][data-flow-custom-contrast='light'] #list section.g > .row[data-flow-running='true'],
@@ -54,28 +54,36 @@
   --flow-halo-opacity: 0.6;
 }
 
-/* The ordinary trunk is the only straight base stroke. The elbow begins at
-   the same centerline and uses the same quiet 1px color. Only the moving band
-   is highlighted; no always-on extra line or terminal dot. */
-:root[data-flow='true'] #list section.g > .row[data-flow-running='true']::after {
+/* One quiet base geometry for all session states. Both static masks and the
+   moving ribbon use the same SVG coordinates, including at fractional zoom.
+   A running/completed transition never changes tree shape or thickness. */
+#list section.g {
+  --flow-track-color: color-mix(in srgb, var(--group-color) 30%, var(--tree));
+}
+#list section.g:hover {
+  --flow-track-color: color-mix(in srgb, var(--group-color) 62%, var(--tree));
+}
+#list section.g > .row::before,
+#list section.g > .row::after {
   left: var(--flow-row-left);
-  top: calc(50% - 15px);
-  width: 15px;
-  height: 19px;
+  width: var(--flow-row-width);
   border: 0;
-  background: color-mix(in srgb, var(--group-color) 30%, var(--tree));
+  background: var(--flow-track-color);
+  transition: background-color 160ms ease;
+}
+#list section.g > .row::before {
+  mask: var(--flow-rail-mask) center / 100% 100% no-repeat;
+}
+#list section.g > .row::after {
+  top: var(--flow-row-top);
+  height: var(--flow-row-height);
   mask: var(--flow-elbow-mask) center / 100% 100% no-repeat;
 }
-
-/* The last child's trunk stops at the start of the turn instead of
-   continuing behind the curved branch and making a second visible stroke. */
-:root[data-flow='true'] #list section.g > .row.last[data-flow-running='true']::before {
+/* Stop the final trunk at the start of the elbow, never paint behind it. */
+#list section.g > .row.last::before {
   height: calc(50% - 2px);
 }
-:root[data-flow='true'] #list section.g:hover > .row[data-flow-running='true']::after {
-  background: color-mix(in srgb, var(--group-color) 62%, var(--tree));
-}
-:root[data-flow='true'] #list section.g > .row[data-flow-running='true'][data-chat-color='custom']::after {
+#list section.g > .row[data-chat-color='custom']::after {
   background: color-mix(in srgb, var(--chat-color, var(--tree)) 76%, var(--tree));
 }
 
@@ -92,10 +100,10 @@
   display: block;
   position: absolute;
   pointer-events: none;
-  top: calc(50% - 15px);
+  top: var(--flow-row-top);
   left: var(--flow-row-left);
-  width: 15px;
-  height: 19px;
+  width: var(--flow-row-width);
+  height: var(--flow-row-height);
   overflow: visible;
 }
 
@@ -160,6 +168,11 @@
   animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
+  #list section.g > .row::before,
+  #list section.g > .row::after,
+  #list section.g > .virtual-spacer::before {
+    transition: none;
+  }
   .flow-glint {
     display: none !important;
   }

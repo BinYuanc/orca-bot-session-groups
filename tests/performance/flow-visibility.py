@@ -95,13 +95,42 @@ with sync_playwright() as pw:
  # physical centerline. A second static straight stroke or always-visible terminal
  # dot creates a permanent wider band even during the blank phase.
  page.evaluate('setupRows(3,false)');ready()
- geometry=page.evaluate("""()=>{const row=list.querySelector('.row[data-flow-running=true]'),trunk=getComputedStyle(row,'::before'),branch=getComputedStyle(row,'::after'),svg=row.querySelector('.flow-glint'),glint=getComputedStyle(svg),body=getComputedStyle(svg.querySelector('.flow-ribbon-body')),mask=decodeURIComponent(branch.maskImage);return{trunkCenter:parseFloat(trunk.left)+parseFloat(trunk.borderLeftWidth)/2,glintCenter:parseFloat(glint.left)+flowRibbonPoint(0)[0],branchCenter:parseFloat(branch.left)+flowRibbonPoint(0)[0],trunkWidth:parseFloat(trunk.borderLeftWidth),bodyEdge:parseFloat(body.strokeWidth),mask,baseColor:branch.backgroundColor,trunkColor:trunk.borderLeftColor}}""")
+ geometry=page.evaluate("""()=>{const row=list.querySelector('.row[data-flow-running=true]'),trunk=getComputedStyle(row,'::before'),branch=getComputedStyle(row,'::after'),svg=row.querySelector('.flow-glint'),glint=getComputedStyle(svg),body=getComputedStyle(svg.querySelector('.flow-ribbon-body')),mask=decodeURIComponent(branch.maskImage);return{trunkCenter:parseFloat(trunk.left)+flowRibbonPoint(0)[0],glintCenter:parseFloat(glint.left)+flowRibbonPoint(0)[0],branchCenter:parseFloat(branch.left)+flowRibbonPoint(0)[0],trunkWidth:parseFloat(trunk.width),trunkMask:decodeURIComponent(trunk.maskImage),bodyEdge:parseFloat(body.strokeWidth),mask,baseColor:branch.backgroundColor,trunkColor:trunk.backgroundColor}}""")
  assert abs(geometry['trunkCenter']-geometry['glintCenter'])<.01 and abs(geometry['trunkCenter']-geometry['branchCenter'])<.01,geometry
- assert geometry['trunkWidth']==1 and geometry['bodyEdge']<=.1 and '<circle' not in geometry['mask'] and ' V' not in geometry['mask'] and ' V10' not in geometry['mask'],geometry
+ assert geometry['trunkWidth']==15 and 'stroke-width="1"' in geometry['trunkMask'] and 'M2 0 V1' in geometry['trunkMask'] and geometry['bodyEdge']<=.1 and '<circle' not in geometry['mask'] and ' V' not in geometry['mask'] and ' V10' not in geometry['mask'],geometry
  assert geometry['baseColor']==geometry['trunkColor'],geometry
  last_join=page.evaluate("""()=>{const r=list.querySelector('.row.last[data-flow-running=true]'),v=getComputedStyle(r,'::before'),e=getComputedStyle(r,'::after');return {trunkEnd:parseFloat(v.top)+parseFloat(v.height),elbowStart:parseFloat(e.top)+flowRibbonPoint(9)[1]}}""")
  assert abs(last_join['trunkEnd']-last_join['elbowStart'])<.1,last_join
  checks['one-static-centerline']={**geometry,**last_join}
+ # CSS zoom can quantize a 1px CSS border to one physical pixel while SVG
+ # positions retain fractional CSS geometry. Cover a real tree at native zooms,
+ # widths, densities, and first/middle/last rows before the virtual fixture.
+ zoom_rows=[]
+ for width in (300,390):
+  page.set_viewport_size({'width':width,'height':760})
+  for density in ('compact','comfortable'):
+   for zoom in (1,1.1,1.25,1.5,1.75,2):
+    page.evaluate("""([density,zoom])=>{document.documentElement.dataset.density=density;document.documentElement.style.zoom=zoom;setupRows(9,false)}""",[density,zoom]);ready()
+    measured=page.evaluate("""()=>[...list.querySelectorAll('section.g:first-child > .row')].map(r=>{const rail=getComputedStyle(r,'::before'),elbow=getComputedStyle(r,'::after'),svg=r.querySelector('.flow-glint'),glint=getComputedStyle(svg),masked=rail.maskImage!=='none';return {trunk:parseFloat(rail.left)+(masked?flowRibbonPoint(0)[0]:parseFloat(rail.borderLeftWidth)/2),glint:parseFloat(glint.left)+flowRibbonPoint(0)[0],branch:parseFloat(elbow.left)+flowRibbonPoint(0)[0],last:r.classList.contains('last'),trunkEnd:parseFloat(rail.top)+parseFloat(rail.height),elbowStart:parseFloat(elbow.top)+flowRibbonPoint(9)[1]}})""")
+    for row in measured:
+     assert abs(row['trunk']-row['glint'])<.01 and abs(row['branch']-row['glint'])<.01,(width,density,zoom,row)
+     if row['last']:assert abs(row['trunkEnd']-row['elbowStart'])<.1,(width,density,zoom,row)
+    zoom_rows.append({'width':width,'density':density,'zoom':zoom,'rows':measured})
+ page.evaluate("document.documentElement.style.zoom='';document.documentElement.dataset.density='compact'")
+ page.set_viewport_size({'width':390,'height':760})
+ checks['scaled-tree-alignment']=zoom_rows
+ # A virtual spacer continues the same static rail, including narrow panel and
+ # fractional zoom. Verify the actual rendered coordinate in the parent group.
+ virtual_alignment=[]
+ for width in (300,390):
+  page.set_viewport_size({'width':width,'height':760})
+  for zoom in (1,1.25,1.5):
+   page.evaluate("z=>{document.documentElement.style.zoom=z;setupRows(1000,true)}",zoom);ready()
+   coords=page.evaluate("""()=>{const sec=list.querySelector('section.g'),r=sec.querySelector('.row'),v=sec.querySelector('.virtual-spacer'),rail=getComputedStyle(r,'::before'),spacer=getComputedStyle(v,'::before');return {rail:parseFloat(getComputedStyle(r).marginLeft)+parseFloat(rail.left)+flowRibbonPoint(0)[0],spacer:parseFloat(spacer.left)+flowRibbonPoint(0)[0],sameMask:rail.maskImage===spacer.maskImage}}""")
+   assert abs(coords['rail']-coords['spacer'])<.01 and coords['sameMask'],(width,zoom,coords)
+   virtual_alignment.append({'width':width,'zoom':zoom,**coords})
+ page.evaluate("document.documentElement.style.zoom=''");page.set_viewport_size({'width':390,'height':760})
+ checks['scaled-virtual-rail']=virtual_alignment
  for n,v in [(3,False),(30,False),(1000,True)]:
   ms=page.evaluate('(x)=>setupRows(...x)',[n,v]);ready();state=info()
   assert 0<state['glints']==min(8,state['visible']) and state['glintDOM']==state['glints'] and state['svg']==0
@@ -217,8 +246,8 @@ const lead=[.10,.20,.30,.40,.50,.60,.70,.80].map(record),gap=[0,.85,.95].map(rec
  chat_uniform=page.evaluate('flowColors()')
  assert chat_uniform[0]['source']==chat_uniform[1]['source']=='#5B7AC2',chat_uniform
  page.evaluate('setFlowPref',{**config,'enabled':False})
- page.wait_for_function("(()=>{const rows=list.querySelectorAll('.row');return getComputedStyle(rows[0],'::after').borderTopColor!==getComputedStyle(rows[1],'::after').borderTopColor})()")
- static_branch=page.evaluate("""()=>{const rows=list.querySelectorAll('.row');return [getComputedStyle(rows[0],'::after').borderTopColor,getComputedStyle(rows[1],'::after').borderTopColor]}""")
+ page.wait_for_function("(()=>{const rows=list.querySelectorAll('.row');return getComputedStyle(rows[0],'::after').backgroundColor!==getComputedStyle(rows[1],'::after').backgroundColor})()")
+ static_branch=page.evaluate("""()=>{const rows=list.querySelectorAll('.row');return [getComputedStyle(rows[0],'::after').backgroundColor,getComputedStyle(rows[1],'::after').backgroundColor]}""")
  assert static_branch[0]!=static_branch[1] and info()['glints']==0 and info()['workingStatus']>0,static_branch
  checks['explicit-chat-color']={'group':chat_group[:2],'session':chat_session[:2],'uniform':chat_uniform[:2],'staticBranches':static_branch}
 
@@ -232,6 +261,27 @@ const lead=[.10,.20,.30,.40,.50,.60,.70,.80].map(record),gap=[0,.85,.95].map(rec
  # Actual transparent, 8x browser crop of the same preview path for pixel-level taper evidence.
  import io
  from PIL import Image, ImageFilter
+ # Actual tree raster, not just computed styles or enlarged preview: isolate the
+ # last row's rail + elbow and its ribbon in a real viewport at fractional zooms.
+ # One native-pixel allowance accommodates anti-aliasing of a 1.5px tapered head.
+ native_pixels=[]
+ page.evaluate("""()=>{const style=tag('style');style.id='native-flow-probe';document.head.append(style)}""")
+ for zoom in (1,1.1,1.25,1.5,1.75,2):
+  page.evaluate("""z=>{document.documentElement.style.zoom=z;setupRows(9,false)}""",zoom);ready()
+  bounds=page.evaluate("""()=>{const row=list.querySelector('section.g > .row.last');row.id='native-flow-row';const s=row.querySelector('.flow-glint').getBoundingClientRect(),a=row.querySelector('.flow-ribbon-body').getAnimations()[0],t=a.effect.getTiming();a.pause();a.currentTime=t.duration+t.delay+t.duration*.95;document.querySelector('#native-flow-probe').textContent='html,body,.shell{background:transparent!important}.shell *{visibility:hidden!important} #native-flow-row,#native-flow-row::before,#native-flow-row::after,#native-flow-row .flow-glint,#native-flow-row .flow-glint *{visibility:visible!important} #native-flow-row{background:transparent!important;box-shadow:none!important}';return {x:Math.floor(s.x)-1,y:Math.floor(s.y)-1,width:Math.ceil(s.width)+3,height:Math.ceil(s.height)+3}}""")
+  def raster():return Image.open(io.BytesIO(page.screenshot(clip=bounds,omit_background=True))).convert('RGBA')
+  rail=raster().getchannel('A');assert rail.getbbox(),(zoom,bounds)
+  page.evaluate("""()=>{const q=document.querySelector('#native-flow-probe');q.textContent+=' #native-flow-row::before,#native-flow-row::after{visibility:hidden!important}';const a=document.querySelector('#native-flow-row .flow-ribbon-body').getAnimations()[0],t=a.effect.getTiming();a.currentTime=t.duration+t.delay+t.duration*flowRibbonActiveFraction*(15-flowRibbonStart)/(flowRibbonEnd-flowRibbonStart)}""")
+  ribbon=raster().getchannel('A');support=rail.filter(ImageFilter.MaxFilter(3));lit=outside=0
+  for y in range(ribbon.height):
+   for x in range(ribbon.width):
+    if ribbon.getpixel((x,y))>=20:
+     lit+=1
+     if support.getpixel((x,y))<8:outside+=1
+  assert lit>1 and outside==0,(zoom,lit,outside)
+  native_pixels.append({'zoom':zoom,'movingPixels':lit,'outsideOnePixelTolerance':outside})
+ page.evaluate("document.querySelector('#native-flow-probe').remove();document.documentElement.style.zoom=''")
+ checks['native-scale-pixels']=native_pixels
  page.evaluate("""()=>{document.querySelector('.shell').style.display='none';document.documentElement.style.setProperty('background','transparent','important');document.body.style.setProperty('background','transparent','important');document.documentElement.className='dark';const stage=tag('div','flow-preview-branch');stage.id='motion-closeup';stage.style.cssText='position:fixed;top:0;left:0;width:120px;height:152px;--group-color:#79c9a0';applyFlowAppearance(stage,{enabled:true,colorMode:'custom',color:'#68CB96',durationMs:4200},'test','test');const ribbon=createFlowRibbon();ribbon.style.width='120px';ribbon.style.height='152px';stage.append(ribbon);document.body.append(stage);const css=tag('style');css.id='closeup-mask-scale';css.textContent='#motion-closeup::before{width:120px!important;height:152px!important}';document.head.append(css)}""")
  page.wait_for_function("document.querySelector('#motion-closeup .flow-ribbon-body').getAnimations().length===1")
  def render_phase(phase):

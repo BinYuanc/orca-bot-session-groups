@@ -127,9 +127,12 @@
   color: var(--group-color);
   flex: none;
 }
+:root {
+  --tree-row-indent: 25px;
+}
 .row {
   min-height: 31px;
-  margin: 1px 0 0 25px;
+  margin: 1px 0 0 var(--tree-row-indent);
   padding: 0 5px 0 8px;
   border-radius: 7px;
 }
@@ -246,8 +249,10 @@
   .g .fold {
     gap: 4px;
   }
+  :root {
+    --tree-row-indent: 22px;
+  }
   .row {
-    margin-left: 22px;
     padding-left: 6px;
   }
   .row .open {
