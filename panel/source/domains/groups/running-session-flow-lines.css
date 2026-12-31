@@ -47,20 +47,19 @@
 /* Existing group trunk stays quiet. A fine green connection and terminal dot
    identify a working row even when its moving ribbon is outside the view budget. */
 :root[data-flow='true'] #list section.g > .row[data-flow-running='true']::after {
-  top: calc(50% - 2.5px);
-  width: 12px;
-  height: 5px;
+  left: -11px;
+  top: calc(50% - 15px);
+  width: 15px;
+  height: 19px;
   border: 0;
-  background:
-    radial-gradient(circle at calc(100% - 2px) center, var(--flow-jade) 0 1.25px, transparent 1.9px),
-    linear-gradient(90deg, color-mix(in srgb, var(--flow-jade) 46%, var(--tree)), var(--flow-jade)) left
-      center / 10px 1px no-repeat;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--flow-jade) 44%, var(--tree)), var(--flow-jade));
+  mask: var(--flow-branch-mask) center / 100% 100% no-repeat;
 }
 
 @property --jade-flow-position {
   syntax: '<number>';
   inherits: true;
-  initial-value: 58;
+  initial-value: -1.3;
 }
 .flow-glint {
   display: none;
@@ -75,9 +74,6 @@
   width: 15px;
   height: 19px;
   overflow: visible;
-  opacity: 0;
-  animation: jade-branch-glint var(--flow-duration) linear infinite;
-  animation-delay: var(--flow-delay, 0s);
 }
 
 /* A settings preview is independent of the secondary-page tree guard but obeys
@@ -93,24 +89,11 @@
   content: '';
   pointer-events: none;
   position: absolute;
-  left: 4px;
-  top: 2px;
-  width: 20px;
-  height: 28px;
-  border-left: 1px solid color-mix(in srgb, var(--flow-jade) 55%, var(--tree));
-  border-bottom: 1px solid var(--flow-jade);
-  border-bottom-left-radius: 10px;
-}
-.flow-preview-branch::after {
-  content: '';
-  pointer-events: none;
-  position: absolute;
-  left: 22px;
-  top: 28px;
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--flow-jade);
+  inset: 0;
+  width: 30px;
+  height: 38px;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--flow-jade) 44%, var(--tree)), var(--flow-jade));
+  mask: var(--flow-branch-mask) center / 100% 100% no-repeat;
 }
 :root[data-window-active='true']
   .flow-preview-branch[data-flow-enabled='true']:not([data-flow-preview-enabled='false']) > .flow-glint {
@@ -121,69 +104,30 @@
   height: 38px;
   pointer-events: none;
   overflow: visible;
-  animation: jade-branch-glint var(--flow-duration) linear infinite;
-  opacity: 0;
 }
 .flow-preview-branch[data-flow-enabled='false']::before,
 .flow-preview-branch[data-flow-preview-enabled='false']::before {
-  border-color: var(--tree);
-}
-.flow-preview-branch[data-flow-enabled='false']::after,
-.flow-preview-branch[data-flow-preview-enabled='false']::after {
-  background: var(--muted);
+  background: var(--tree);
 }
 
-/* Four short local strokes share ONE registered position animation. The 2px
-   ribbon has a real spatial gradient, progressively brighter leading segments,
-   and a low-opacity 4px halo (no blurred filter or whole-list repaint region). */
-.flow-glint path {
-  fill: none;
-  stroke-width: 2px;
-  stroke-linecap: round;
+/* A single tapered silhouette with a real alpha gradient, not a stack of equal
+   dashes. Head speed follows equal arc lengths in the once-generated keyframes. */
+.flow-glint .flow-ribbon-body {
+  stroke-width: 0.23px;
+  stroke-opacity: var(--flow-halo-opacity, 0.14);
   stroke-linejoin: round;
+  opacity: 0;
+  animation: jade-branch-glint var(--flow-duration) linear infinite;
+  animation-delay: var(--flow-delay, 0s);
 }
-.flow-glint stop {
+.flow-gradient-tail {
   stop-color: var(--flow-jade-tail);
 }
-.flow-ribbon-halo {
-  stroke: var(--flow-halo, var(--flow-jade-tail));
-  stroke-width: 4px !important;
-  stroke-dasharray: 58 142;
-  stroke-dashoffset: var(--jade-flow-position);
-  opacity: var(--flow-halo-opacity, 0.14);
+.flow-gradient-head {
+  stop-color: var(--flow-jade-head);
 }
-.flow-ribbon-tail {
-  stroke-dasharray: 58 142;
-  stroke-dashoffset: var(--jade-flow-position);
-}
-.flow-ribbon-mid {
-  stroke: var(--flow-jade-tail);
-  stroke-dasharray: 36 164;
-  stroke-dashoffset: calc(var(--jade-flow-position) - 22);
-  opacity: 0.74;
-}
-.flow-ribbon-head {
-  stroke: var(--flow-jade-head);
-  stroke-dasharray: 12 188;
-  stroke-dashoffset: calc(var(--jade-flow-position) - 46);
-}
-@keyframes jade-branch-glint {
-  0% {
-    --jade-flow-position: 58;
-    opacity: 0.15;
-  }
-  16% {
-    opacity: 1;
-  }
-  62% {
-    --jade-flow-position: -100;
-    opacity: 0.82;
-  }
-  69%,
-  100% {
-    --jade-flow-position: -100;
-    opacity: 0;
-  }
+.flow-gradient-edge {
+  stop-color: var(--flow-halo, var(--flow-jade-tail));
 }
 
 /* State remains readable even with flow disabled, but running rows never add
@@ -195,6 +139,8 @@
 @media (prefers-reduced-motion: reduce) {
   .flow-glint {
     display: none !important;
+  }
+  .flow-glint .flow-ribbon-body {
     animation: none !important;
   }
   .pixel-banner,

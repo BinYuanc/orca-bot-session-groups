@@ -74,8 +74,8 @@ window.expire=()=>{statusSnap={...statusSnap,at:Date.now()-89820};syncFlowLines(
 window.virtualScroll=()=>{list.scrollTop=14000;syncVirtualSessionWindows();};
 window.setFlowPref=(value)=>{prefs={...prefs,flow:value};syncFlowLines()};
 window.flowPrefs=()=>({resolved:flowPreference(),legacy:flowPreference(null),reads:legacyReads,writes:legacyWrites});
-window.flowColors=()=>[...list.querySelectorAll('.row[data-flow-running=true]')].map(row=>({chat:row.dataset.chat,group:row.parentElement.dataset.group,source:getComputedStyle(row).getPropertyValue('--flow-source').trim(),head:getComputedStyle(row).getPropertyValue('--flow-jade-head').trim(),duration:row.querySelector('.flow-glint')?getComputedStyle(row.querySelector('.flow-glint')).animationDuration:null,hue:getComputedStyle(row).getPropertyValue('--flow-session-hue').trim(),status:getComputedStyle(row.querySelector('.status-dot')).color}));
-window.previewFlow=(value)=>{let branch=document.querySelector('.flow-preview-branch');if(!branch){branch=tag('div','flow-preview-branch');branch.style.setProperty('--group-color','var(--folder-0)');branch.append(createFlowRibbon());document.body.append(branch)}applyFlowAppearance(branch,value,'preview-bot','preview-chat');const ribbon=branch.querySelector('.flow-glint');return {duration:getComputedStyle(ribbon).animationDuration,display:getComputedStyle(ribbon).display,color:getComputedStyle(ribbon.querySelector('.flow-ribbon-head')).stroke,source:getComputedStyle(branch).getPropertyValue('--flow-source').trim(),animations:branch.getAnimations({subtree:true}).length}};"""
+window.flowColors=()=>[...list.querySelectorAll('.row[data-flow-running=true]')].map(row=>({chat:row.dataset.chat,group:row.parentElement.dataset.group,source:getComputedStyle(row).getPropertyValue('--flow-source').trim(),head:getComputedStyle(row).getPropertyValue('--flow-jade-head').trim(),duration:row.querySelector('.flow-glint')?getComputedStyle(row.querySelector('.flow-ribbon-body')).animationDuration:null,hue:getComputedStyle(row).getPropertyValue('--flow-session-hue').trim(),status:getComputedStyle(row.querySelector('.status-dot')).color}));
+window.previewFlow=(value)=>{let branch=document.querySelector('.flow-preview-branch');if(!branch){branch=tag('div','flow-preview-branch');branch.style.setProperty('--group-color','var(--folder-0)');branch.append(createFlowRibbon());document.body.append(branch)}applyFlowAppearance(branch,value,'preview-bot','preview-chat');const ribbon=branch.querySelector('.flow-glint');return {duration:getComputedStyle(ribbon.querySelector('.flow-ribbon-body')).animationDuration,display:getComputedStyle(ribbon).display,color:getComputedStyle(ribbon.querySelector('.flow-gradient-head')).stopColor,source:getComputedStyle(branch).getPropertyValue('--flow-source').trim(),animations:branch.getAnimations({subtree:true}).length}};"""
 with sync_playwright() as pw:
  browser=pw.chromium.launch(channel='chrome',headless=True)
  page=browser.new_page(viewport={'width':390,'height':760},color_scheme='light',reduced_motion='no-preference')
@@ -96,8 +96,8 @@ with sync_playwright() as pw:
   assert 0<state['glints']==min(8,state['visible']) and state['glintDOM']==state['glints'] and state['svg']==0
   assert state['geometryReads']==state['flowRAF']==state['flowIntervals']==state['oldRefs']==state['deadObserved']==0,state
   assert len(state['cssAnims'])==state['glints'] and all(x=='jade-branch-glint' for x in state['cssAnims']),state
-  ribbons=page.evaluate("""()=>[...list.querySelectorAll('svg.flow-glint')].map(s=>({paths:s.querySelectorAll('path').length,gradient:!!s.querySelector('linearGradient'),head:getComputedStyle(s.querySelector('.flow-ribbon-head')).stroke,track:s.querySelector('path').getAttribute('d')}))""")
-  assert len(ribbons)==state['glints'] and all(x['paths']==4 and x['gradient'] and 'Q' in x['track'] for x in ribbons),ribbons
+  ribbons=page.evaluate("""()=>[...list.querySelectorAll('svg.flow-glint')].map(s=>({paths:s.querySelectorAll('path').length,gradient:!!s.querySelector('linearGradient'),head:getComputedStyle(s.querySelector('.flow-gradient-head')).stopColor,track:s.querySelector('path').getAttribute('d'),stops:[...s.querySelectorAll('linearGradient:first-of-type stop')].map(n=>Number(n.getAttribute('stop-opacity'))),gradientUnits:s.querySelector('linearGradient').getAttribute('gradientUnits')}))""")
+  assert len(ribbons)==state['glints'] and all(x['paths']==1 and x['gradient'] and 'C' in x['track'] and x['stops']==[0,.16,.55,.88,1] and x['gradientUnits'] is None for x in ribbons),ribbons
   assert state['workingStatus']==state['mounted'],state
   if v:assert state['mounted']<100 and state['running']==state['mounted'],state
   selected=page.evaluate('selectLastVisible()')
@@ -105,12 +105,21 @@ with sync_playwright() as pw:
   checks[str(n)]={'syncMs':ms,**state}
   if v:
    # Sample real browser frames with 1000 logical working rows, not a JS animation substitute.
-   checks['1000-frame-sample']=page.evaluate("""async()=>{const times=[],positions=[];const ribbon=list.querySelector('.flow-glint');const start=performance.now();await new Promise(resolve=>{function tick(t){times.push(t);if(times.length%30===1)positions.push(getComputedStyle(ribbon).getPropertyValue('--jade-flow-position'));if(t-start<2600)requestAnimationFrame(tick);else resolve()}requestAnimationFrame(tick)});const deltas=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);return {samples:deltas.length,p95Ms:deltas[Math.min(deltas.length-1,Math.ceil(deltas.length*.95)-1)],maxMs:deltas.at(-1),positions,animationCount:list.getAnimations({subtree:true}).filter(a=>a.animationName==='jade-branch-glint').length}}""")
+   checks['1000-frame-sample']=page.evaluate("""async()=>{const times=[],positions=[];const ribbon=list.querySelector('.flow-ribbon-body');const start=performance.now();await new Promise(resolve=>{function tick(t){times.push(t);if(times.length%30===1)positions.push(getComputedStyle(ribbon).getPropertyValue('--jade-flow-position'));if(t-start<2600)requestAnimationFrame(tick);else resolve()}requestAnimationFrame(tick)});const deltas=times.slice(1).map((t,i)=>t-times[i]).sort((a,b)=>a-b);return {samples:deltas.length,p95Ms:deltas[Math.min(deltas.length-1,Math.ceil(deltas.length*.95)-1)],maxMs:deltas.at(-1),positions,animationCount:list.getAnimations({subtree:true}).filter(a=>a.animationName==='jade-branch-glint').length}}""")
    sample=checks['1000-frame-sample']
    assert sample['samples']>30 and len(set(sample['positions']))>1 and sample['animationCount']<=8,sample
    before=set(info()['glintIDs']);page.evaluate('virtualScroll()');page.wait_for_function("info().glints>0 && info().oldRefs===0 && info().deadObserved===0");after=info()
    assert not before.intersection(after['glintIDs']) and after['unobserved']>0 and after['activeObserved']<100,after
    checks['virtual-unmount']={'before':list(before),'after':after['glintIDs'],'unobserved':after['unobserved'],'oldRefs':after['oldRefs'],'observerDeadRefs':after['deadObserved']}
+ # Check one actual CSS polygon across evenly-spaced fractions, including the elbow and loop gap.
+ motion=page.evaluate("""()=>{const path=list.querySelector('.flow-ribbon-body'),a=path.getAnimations()[0];a.pause();const timing=a.effect.getTiming(),dur=timing.duration,delay=timing.delay;
+const record=t=>{a.currentTime=dur+delay+dur*t;const c=getComputedStyle(path);return {t,p:Number(c.getPropertyValue('--jade-flow-position')),opacity:Number(c.opacity),d:c.d}};
+const lead=[.10,.20,.30,.40,.50,.60,.70,.80].map(record),gap=[0,.85,.95].map(record);a.play();return {lead,gap,keyframeStyles:document.querySelectorAll('#flow-ribbon-motion-keyframes').length,length:flowRibbonTrackLength,activeFraction:flowRibbonActiveFraction}}""")
+ increments=[motion['lead'][i+1]['p']-motion['lead'][i]['p'] for i in range(7)]
+ assert min(increments)>0 and max(increments)-min(increments)<.025,(motion,increments)
+ assert len({x['d'] for x in motion['lead']})==8 and all(x['opacity']==0 for x in motion['gap']),motion
+ assert motion['keyframeStyles']==1
+ checks['constant-arc-motion']={'positions':[x['p'] for x in motion['lead']],'increments':increments,'blankLoop':[x['opacity'] for x in motion['gap']],'length':motion['length'],'keyframeStyles':motion['keyframeStyles']}
  # Real status update removes only that flow.
  stopped=page.evaluate('stopOne()')
  assert stopped not in info()['glintIDs']
@@ -159,7 +168,7 @@ with sync_playwright() as pw:
  def contrast_receipt(theme,color):
   page.evaluate("x=>document.documentElement.className=x",theme)
   page.evaluate('setFlowPref',{**config,'colorMode':'custom','color':color})
-  return page.evaluate("""()=>{const row=list.querySelector('.row[data-flow-running=true]'),ribbon=row.querySelector('.flow-glint'),style=getComputedStyle(row),head=getComputedStyle(ribbon.querySelector('.flow-ribbon-head')),halo=getComputedStyle(ribbon.querySelector('.flow-ribbon-halo'));const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3)};const lum=color=>rgb(color).map(x=>{x/=255;return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4}).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);const a=lum(head.stroke),b=lum(style.getPropertyValue('--bg'));return {source:style.getPropertyValue('--flow-source').trim(),head:head.stroke,halo:halo.stroke,haloOpacity:halo.opacity,headContrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}}""")
+  return page.evaluate("""()=>{const row=list.querySelector('.row[data-flow-running=true]'),ribbon=row.querySelector('.flow-glint'),style=getComputedStyle(row),head=getComputedStyle(ribbon.querySelector('.flow-gradient-head')),halo=getComputedStyle(ribbon.querySelector('.flow-gradient-edge')),body=getComputedStyle(ribbon.querySelector('.flow-ribbon-body'));const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d');const rgb=color=>{ctx.clearRect(0,0,1,1);ctx.fillStyle=color;ctx.fillRect(0,0,1,1);return [...ctx.getImageData(0,0,1,1).data].slice(0,3)};const lum=color=>rgb(color).map(x=>{x/=255;return x<=0.04045?x/12.92:((x+0.055)/1.055)**2.4}).reduce((sum,x,i)=>sum+x*[.2126,.7152,.0722][i],0);const a=lum(head.stopColor),b=lum(style.getPropertyValue('--bg'));return {source:style.getPropertyValue('--flow-source').trim(),head:head.stopColor,halo:halo.stopColor,haloOpacity:body.strokeOpacity,headContrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05)}}""")
  extreme_light=contrast_receipt('light','#FFFFFF')
  extreme_dark=contrast_receipt('dark','#000000')
  for case,color in [(extreme_light,'#FFFFFF'),(extreme_dark,'#000000')]:
@@ -190,22 +199,56 @@ with sync_playwright() as pw:
   page.evaluate("""x=>{document.documentElement.className=x[0];document.getElementById('pixel-header').dataset.scene=x[1];for(const a of list.getAnimations({subtree:true}))if(a.animationName==='jade-branch-glint'){a.currentTime=4200+1400+a.effect.getTiming().delay;a.pause()}}""",[theme,scene])
   page.screenshot(path=str(output/(theme+'-jade-branch.png')))
  checks['screenshots']=[str(output/'light-jade-branch.png'),str(output/'dark-jade-branch.png')]
+ # Actual transparent, 8x browser crop of the same preview path for pixel-level taper evidence.
+ import io
+ from PIL import Image, ImageFilter
+ page.evaluate("""()=>{document.querySelector('.shell').style.display='none';document.documentElement.style.setProperty('background','transparent','important');document.body.style.setProperty('background','transparent','important');document.documentElement.className='dark';const stage=tag('div','flow-preview-branch');stage.id='motion-closeup';stage.style.cssText='position:fixed;top:0;left:0;width:120px;height:152px;--group-color:#79c9a0';applyFlowAppearance(stage,{enabled:true,colorMode:'custom',color:'#68CB96',durationMs:4200},'test','test');const ribbon=createFlowRibbon();ribbon.style.width='120px';ribbon.style.height='152px';stage.append(ribbon);document.body.append(stage);const css=tag('style');css.id='closeup-mask-scale';css.textContent='#motion-closeup::before{width:120px!important;height:152px!important}';document.head.append(css)}""")
+ page.wait_for_function("document.querySelector('#motion-closeup .flow-ribbon-body').getAnimations().length===1")
+ def render_phase(phase):
+  page.evaluate("""t=>{const a=document.querySelector('#motion-closeup .flow-ribbon-body').getAnimations()[0],timing=a.effect.getTiming();a.pause();a.currentTime=timing.duration+timing.delay+t*timing.duration}""",phase)
+  return Image.open(io.BytesIO(page.screenshot(clip={'x':0,'y':0,'width':120,'height':152},omit_background=True))).convert('RGBA')
+ # Curved base mask and animated outline share the exact path at the same preview scale.
+ base=render_phase(.95)
+ base_mask=base.getchannel('A')
+ assert base_mask.getbbox() is not None
+ assert page.evaluate("getComputedStyle(document.querySelector('#motion-closeup'),'::before').maskImage")!='none'
+ page.evaluate("document.querySelector('#closeup-mask-scale').textContent='#motion-closeup::before,#motion-closeup::after{display:none!important}'")
+ phase=page.evaluate('()=>flowRibbonActiveFraction*(7-flowRibbonStart)/(flowRibbonEnd-flowRibbonStart)')
+ taper=render_phase(phase)
+ bend_phase=page.evaluate('()=>flowRibbonActiveFraction*(15-flowRibbonStart)/(flowRibbonEnd-flowRibbonStart)')
+ bend=render_phase(bend_phase)
+ # 8x crop: the 1.5px ribbon may extend ~0.25px outside a 1px base line; allow AA plus up to 0.625px.
+ alpha= bend.getchannel('A')
+ expanded=base_mask.filter(ImageFilter.MaxFilter(11))
+ total=outside=0
+ for yy in range(alpha.height):
+  for xx in range(alpha.width):
+   if alpha.getpixel((xx,yy))>=24:
+    total+=1
+    if expanded.getpixel((xx,yy))<8:outside+=1
+ assert total>30 and outside/total<.02,(total,outside)
+ checks['curved-base-alignment']={'movingPixels':total,'outsideTolerancePixels':outside,'zoom':8}
+ base.save(output/'closeup-static-base.png')
+ bend.save(output/'closeup-bend.png')
+ def alpha_width(y):
+  a=taper.getchannel('A')
+  return sum(a.getpixel((x,y))>=10 for x in range(a.width)),max(a.getpixel((x,y)) for x in range(a.width))
+ tail_width,tail_alpha=alpha_width(16)
+ head_width,head_alpha=alpha_width(63)
+ assert head_width>tail_width and head_alpha>tail_alpha and 8<=head_width<=15,(tail_width,head_width,tail_alpha,head_alpha)
+ blank=render_phase(.95)
+ assert blank.getchannel('A').getbbox() is None
+ taper.save(output/'closeup-taper.png')
+ checks['pixel-taper']={'zoom':8,'tailWidthPx':tail_width,'headWidthPx':head_width,'tailAlpha':tail_alpha,'headAlpha':head_alpha,'blankLoopAlpha':0}
  if args.gif:
-  import io
-  import time
-  from PIL import Image
-  page.evaluate("""()=>{for(const a of list.getAnimations({subtree:true}))if(a.animationName==='jade-branch-glint'){a.currentTime=0;a.play()}}""")
-  frames=[]
-  start=time.monotonic()
-  for i in range(42):
-   wait=start+i/12-time.monotonic()
-   if wait>0: time.sleep(wait)
-   frame=page.screenshot(clip={'x':8,'y':114,'width':365,'height':380})
-   frames.append(Image.open(io.BytesIO(frame)).convert('RGB'))
-  gif=output/'live-jade-flow.gif'
-  frames[0].save(gif,save_all=True,append_images=frames[1:],duration=83,loop=0,optimize=True)
+  page.evaluate("document.querySelector('#closeup-mask-scale').textContent='#motion-closeup::before{width:120px!important;height:152px!important}'")
+  actual_frames=[]
+  for i in range(50):
+   frame=render_phase(i/50)
+   bg=Image.new('RGBA',frame.size,(19,22,37,255));bg.alpha_composite(frame);actual_frames.append(bg.convert('RGB'))
+  gif=output/'closeup-live-flow.gif'
+  actual_frames[0].save(gif,save_all=True,append_images=actual_frames[1:],duration=84,loop=0,optimize=True)
   checks['gif']=str(gif)
-
  (output/'receipt.json').write_text(json.dumps(checks,indent=2,ensure_ascii=False),encoding='utf8')
  print(json.dumps(checks,ensure_ascii=False))
  browser.close()

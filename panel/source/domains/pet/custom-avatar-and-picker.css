@@ -104,6 +104,16 @@
   overflow: visible;
   transition: transform 160ms ease-out;
 }
+/* The goose's painted feet end at 310–311/320 on every original frame.
+   Its body carries its status; the separate actionable waiting relay stays. */
+.pixel-robot[data-pet-pack='white-goose'] .robot-avatar,
+.pixel-robot[data-pet-pack='white-goose'] .pet-pack-frame {
+  transform-origin: 50% 97%;
+}
+.pixel-robot[data-pet-pack='white-goose'] .robot-indicator {
+  display: none !important;
+  animation: none !important;
+}
 .pixel-robot[data-pet-pack] .robot-avatar[data-gaze-moving='true'],
 .pixel-banner[data-active='false'] .pixel-robot[data-pet-pack] .robot-avatar,
 :root[data-navigating='true'] .pixel-robot[data-pet-pack] .robot-avatar,

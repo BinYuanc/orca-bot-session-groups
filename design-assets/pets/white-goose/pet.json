@@ -42,14 +42,14 @@
     },
     "busy": {
       "frames": [
-        "think"
+        "look-down"
       ],
       "frameMs": 1200,
       "loop": false
     },
     "waiting": {
       "frames": [
-        "point"
+        "look-up"
       ],
       "frameMs": 1200,
       "loop": false

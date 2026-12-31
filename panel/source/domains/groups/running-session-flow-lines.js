@@ -39,6 +39,7 @@ function applyFlowAppearance(element, preference = flowPreference(), bot = '', c
   flowData(element, 'flowColorMode', next.colorMode);
   flowStyle(element, '--flow-duration', next.durationMs + 'ms');
   flowStyle(element, '--flow-custom', next.color);
+  flowStyle(element, '--flow-branch-mask', flowBranchMask);
   if (next.colorMode === 'custom') {
     const rgb = next.color.slice(1).match(/../g).map((hex) => parseInt(hex, 16));
     // Only near-white/light and near-black/dark need a visible contrasting edge.
@@ -106,9 +107,86 @@ function resetFlowTree() {
   flowRowOrder = [];
 }
 
-// A fixed, small elbow follows this row's existing tree branch; no screen-space geometry.
+// Fixed local geometry: 9px down, an exact quarter-circle of radius 5px, 5px right.
+// The lookup uses arc length, not parameter t on a Bezier, so lead speed never changes at the bend.
+const flowRibbonRadius = 5;
+const flowRibbonTrackLength = 9 + Math.PI * flowRibbonRadius / 2 + 5;
+const flowRibbonTailLength = 9;
+const flowRibbonStart = -1.3;
+const flowRibbonEnd = flowRibbonTrackLength + flowRibbonTailLength + 1.3;
+const flowRibbonActiveFraction = 0.84;
 let flowGradientSerial = 0;
+let flowRibbonMotionInstalled = false;
+function flowRibbonPoint(distance) {
+  if (distance <= 9) return [2, 1 + distance, 0, 1];
+  const turnEnd = 9 + Math.PI * flowRibbonRadius / 2;
+  if (distance <= turnEnd) {
+    const theta = Math.PI - (distance - 9) / flowRibbonRadius;
+    return [7 + 5 * Math.cos(theta), 10 + 5 * Math.sin(theta), Math.sin(theta), -Math.cos(theta)];
+  }
+  return [7 + distance - turnEnd, 15, 1, 0];
+}
+// Shared raster mask for the 1px static branch and preview, derived from the same
+// points/radius as the live band. It creates no SVG nodes on inactive/working rows.
+const flowBranchMask = (() => {
+  const [sx, sy] = flowRibbonPoint(0);
+  const [, by] = flowRibbonPoint(9);
+  const [bx, ey] = flowRibbonPoint(9 + Math.PI * flowRibbonRadius / 2);
+  const [ex] = flowRibbonPoint(flowRibbonTrackLength);
+  const curve = `M${sx} ${sy} V${by} A${flowRibbonRadius} ${flowRibbonRadius} 0 0 0 ${bx} ${ey} H${ex}`;
+  const markup = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 15 19"><path d="${curve}" fill="none" stroke="white" stroke-width="1" stroke-linecap="round"/><circle cx="${ex}" cy="${ey}" r="1.25" fill="white"/></svg>`;
+  return 'url("' + 'data:image/svg+xml,' + encodeURIComponent(markup) + '")';
+})();
+
+// One closed, smoothly tapering silhouette; the round lead cap is a cubic
+// semicircle. Coordinates outside the track are clipped, rather than clamped
+// and piled up at the beginning or end of the elbow.
+function flowRibbonOutline(head) {
+  const precision = (n) => Number(n.toFixed(3));
+  const side = (distance, radius, sign) => {
+    const [x, y, dx, dy] = flowRibbonPoint(distance);
+    return [precision(x - dy * radius * sign), precision(y + dx * radius * sign)];
+  };
+  const left = [], right = [], steps = 18;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const distance = head - flowRibbonTailLength * (1 - t);
+    const width = 0.75 * Math.pow(t, 0.9);
+    left.push(side(distance, width, 1));
+    right.push(side(distance, width, -1));
+  }
+  const [x, y, dx, dy] = flowRibbonPoint(head), r = 0.75, k = r * 4 / 3;
+  const c1 = [precision(x - dy * r + dx * k), precision(y + dx * r + dy * k)];
+  const c2 = [precision(x + dy * r + dx * k), precision(y - dx * r + dy * k)];
+  return 'M' + left.map((q) => q.join(' ')).join('L') +
+    'C' + c1.join(' ') + ' ' + c2.join(' ') + ' ' + right.at(-1).join(' ') +
+    right.slice(0, -1).reverse().map((q) => 'L' + q.join(' ')).join('') + 'Z';
+}
+function installFlowRibbonMotion() {
+  if (flowRibbonMotionInstalled) return;
+  flowRibbonMotionInstalled = true;
+  const steps = 80, rules = [];
+  const clamp = (n) => Math.min(1, Math.max(0, n));
+  const ease = (n) => { const t = clamp(n); return t * t * (3 - 2 * t); };
+  // Build once for the entire document. The browser interpolates matching path
+  // commands linearly; there is no JS animation loop, per-frame CPU or geometry read.
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const distance = flowRibbonStart + (flowRibbonEnd - flowRibbonStart) * t;
+    const opacity = ease((distance - flowRibbonStart) / 2.4) * ease((flowRibbonEnd - distance) / 2.8);
+    rules.push((100 * flowRibbonActiveFraction * t).toFixed(3) + '%{d:path("' +
+      flowRibbonOutline(distance) + '");--jade-flow-position:' + distance.toFixed(4) +
+      ';opacity:' + opacity.toFixed(4) + '}');
+  }
+  rules.push('100%{d:path("' + flowRibbonOutline(flowRibbonEnd) + '");--jade-flow-position:' +
+    flowRibbonEnd.toFixed(4) + ';opacity:0}');
+  const sheet = tag('style');
+  sheet.id = 'flow-ribbon-motion-keyframes';
+  sheet.textContent = '@keyframes jade-branch-glint{' + rules.join('') + '}';
+  document.head.append(sheet);
+}
 function createFlowRibbon() {
+  installFlowRibbonMotion();
   const ns = 'http://www.w3.org/2000/svg';
   const element = (type, attrs) => {
     const el = document.createElementNS(ns, type);
@@ -121,29 +199,32 @@ function createFlowRibbon() {
     'aria-hidden': 'true',
     focusable: 'false',
   });
-  const id = 'flow-ribbon-gradient-' + ++flowGradientSerial;
+  const id = 'flow-ribbon-' + ++flowGradientSerial;
   const defs = element('defs', {});
-  const gradient = element('linearGradient', {
-    id,
-    gradientUnits: 'userSpaceOnUse',
-    x1: '2',
-    y1: '1',
-    x2: '12',
-    y2: '15',
-  });
-  gradient.append(
-    element('stop', { offset: '0%', 'stop-opacity': '.28' }),
-    element('stop', { offset: '55%', 'stop-opacity': '.68' }),
-    element('stop', { offset: '100%', 'stop-opacity': '.95' }),
-  );
-  defs.append(gradient);
-  svg.append(defs);
-  const path = 'M2 1 V10 Q2 15 7 15 H12';
-  for (const kind of ['halo', 'tail', 'mid', 'head']) {
-    const attrs = { class: 'flow-ribbon-' + kind, d: path, pathLength: '100' };
-    if (kind === 'tail') attrs.stroke = 'url(#' + id + ')';
-    svg.append(element('path', attrs));
+  for (const edge of [false, true]) {
+    const gradient = element('linearGradient', {
+      id: id + (edge ? '-edge' : '-fill'),
+      x1: '0%', y1: '0%', x2: '100%', y2: '100%',
+    });
+    for (const [offset, opacity] of [['0%', '0'], ['30%', '.16'], ['62%', '.55'], ['84%', '.88'], ['100%', '1']]) {
+      gradient.append(element('stop', {
+        class: edge ? 'flow-gradient-edge' : (offset === '84%' || offset === '100%') ? 'flow-gradient-head' : 'flow-gradient-tail',
+        offset, 'stop-opacity': opacity,
+      }));
+    }
+    defs.append(gradient);
   }
+  const clip = element('clipPath', { id: id + '-clip', clipPathUnits: 'userSpaceOnUse' });
+  clip.append(element('rect', { x: '0', y: '0', width: '13.1', height: '16.1' }));
+  defs.append(clip);
+  svg.append(defs);
+  svg.append(element('path', {
+    class: 'flow-ribbon-body',
+    d: flowRibbonOutline(flowRibbonStart),
+    fill: 'url(#' + id + '-fill)',
+    stroke: 'url(#' + id + '-edge)',
+    'clip-path': 'url(#' + id + '-clip)',
+  }));
   return svg;
 }
 

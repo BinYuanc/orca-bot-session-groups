@@ -48,13 +48,24 @@
           delete avatar.dataset.gazeMoving;
         }
       }
-      setShift(
-        avatar,
-        moving ? cx * 1.4 * gain : 0,
-        moving ? cy * 1.05 * gain : 0,
-        moving ? cx * 2.8 * gain : 0,
-        false,
-      );
+      if (avatar && usesAnchoredGoosePose()) {
+        // Keep the contact point fixed. The existing spring tilts and gently
+        // compresses the standing body, rather than moving the feet.
+        const tilt = cx * 2.6 * gain;
+        const height = 1 - cy * 0.012 * gain;
+        const transform = moving
+          ? 'rotate(' + tilt.toFixed(2) + 'deg) scaleY(' + height.toFixed(4) + ')'
+          : '';
+        if (avatar.style.transform !== transform) avatar.style.transform = transform;
+      } else {
+        setShift(
+          avatar,
+          moving ? cx * 1.4 * gain : 0,
+          moving ? cy * 1.05 * gain : 0,
+          moving ? cx * 2.8 * gain : 0,
+          false,
+        );
+      }
       sx = sy = 0;
       robot.style.transform = '';
       return fading;

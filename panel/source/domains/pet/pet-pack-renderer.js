@@ -7,9 +7,11 @@ const petPackState = {
   reduced: false,
   image: null,
   blend: null,
+  poseMotion: null,
   frame: '',
   direction: 'center',
   gazeActive: false,
+  poseGazeCompatible: true,
   action: '',
   actionCursor: 0,
   playing: false,
@@ -19,6 +21,12 @@ const petPackState = {
 
 function selectedPetPack() {
   return builtInPetPacks.find((pack) => pack.id === prefs.selectedPetId) || selectedCustomPetPack();
+}
+
+// The bundled goose's direction art is one standing pose; think/point/sleep
+// are separate poses, not intermediate head-turn frames.
+function usesAnchoredGoosePose(pack = selectedPetPack()) {
+  return pack?.id === 'white-goose';
 }
 
 function packFrameSource(pack, frame) {
@@ -66,6 +74,11 @@ function resetPetPackBody() {
   }
 }
 
+function stopPetPoseMotion() {
+  petPackState.poseMotion?.cancel();
+  petPackState.poseMotion = null;
+}
+
 function pausePetPack() {
   stopPetPackTimer();
   petPackState.visible = false;
@@ -73,6 +86,7 @@ function pausePetPack() {
   petPackState.direction = 'center';
   petPackState.gazeActive = false;
   petPackState.blend?.hide();
+  stopPetPoseMotion();
   resetPetPackBody();
 }
 
@@ -94,8 +108,30 @@ function showPetPackFrame(frame) {
   if (!petPackVisibleNow() || !state.image?.isConnected || state.frame === frame) return;
   const source = packFrameSource(state.pack, frame);
   if (!source) return;
+  const settlePose =
+    !!state.frame && usesAnchoredGoosePose(state.pack) && !state.reduced && !!state.image.animate;
+  stopPetPoseMotion();
   state.frame = frame;
   state.image.src = source;
+  if (settlePose) {
+    // Distinct still poses cannot honestly be morphed. A single anchored
+    // weight-settle acknowledges a real pose change without double exposure.
+    const animation = state.image.animate(
+      [
+        { transform: 'scale(1.015, .985)' },
+        { transform: 'scale(.995, 1.005)', offset: 0.56 },
+        { transform: 'none' },
+      ],
+      { duration: 180, easing: 'ease-out' },
+    );
+    state.poseMotion = animation;
+    animation.finished.then(
+      () => {
+        if (state.poseMotion === animation) state.poseMotion = null;
+      },
+      () => {},
+    );
+  }
 }
 
 function showPetPackGaze() {
@@ -119,6 +155,11 @@ function setPetPackGaze(x, y, now = performance.now()) {
     if (distance < Math.PI / 8 + Math.PI / 24) direction = state.direction;
   }
   state.direction = direction;
+  if (!state.poseGazeCompatible) {
+    // Keep a distinct pose (e.g. sleep) instead of substituting unrelated
+    // standing artwork. The existing body spring is still independent.
+    return false;
+  }
   if (state.gazeActive && !state.action) {
     return state.blend?.update(direction, now) || false;
   }
@@ -222,6 +263,12 @@ function syncPetPack(pack, mood, visible) {
   state.pack = pack;
   state.scope = current;
   state.mood = mood;
+  if (changedPack || moodChanged) {
+    if (usesAnchoredGoosePose(pack)) {
+      const standing = new Set(Object.values(pack.gaze));
+      state.poseGazeCompatible = !!pack.animations?.[mood]?.frames?.every((frame) => standing.has(frame));
+    } else state.poseGazeCompatible = true;
+  }
   state.reduced = motionMedia.matches;
   state.visible = !!visible;
   if (!petPackVisibleNow()) {
@@ -241,7 +288,7 @@ function syncPetPack(pack, mood, visible) {
     robot.dataset.custom = 'true';
     robot.dataset.petPack = pack.id;
   }
-  if (moodChanged && mood === 'sleep' && state.gazeActive) {
+  if (moodChanged && state.gazeActive && (mood === 'sleep' || usesAnchoredGoosePose(pack))) {
     endPetPackGaze();
     return;
   }

@@ -106,6 +106,8 @@ try:
         expect(robot).to_have_attribute("data-pet-pack", "white-goose")
         expect(robot).to_have_attribute("data-mood", "waiting")
         frame(PACK["animations"]["waiting"]["frames"][0])
+        assert robot.locator(".robot-indicator").evaluate("e=>getComputedStyle(e).display") == "none"
+        expect(page.locator("#waiting-relay")).to_be_visible()
         geometry = image.evaluate("""e=>{const c=document.createElement('canvas');c.width=e.naturalWidth;c.height=e.naturalHeight;
           const x=c.getContext('2d');x.drawImage(e,0,0);const d=x.getImageData(0,0,c.width,c.height).data;
           let transparent=0,opaque=0;for(let i=3;i<d.length;i+=4){if(!d[i])transparent++;if(d[i]===255)opaque++}
@@ -126,6 +128,66 @@ try:
         r = robot.bounding_box()
         cx, cy = r["x"]+r["width"]/2, r["y"]+r["height"]/2
         layer = mount.locator(".pet-pack-gaze-blend")
+
+        # All automatic awake states use the same standing silhouette. Gaze can
+        # turn that head without switching to the distinct point/think action art.
+        def stable_pose(mood, expected):
+            expect(robot).to_have_attribute("data-mood", mood)
+            frame(expected)
+            silhouette = image.evaluate("""e=>{const c=document.createElement('canvas');c.width=e.naturalWidth;c.height=e.naturalHeight;
+              const x=c.getContext('2d');x.drawImage(e,0,0);const a=x.getImageData(0,0,c.width,c.height).data;
+              let minX=c.width,maxX=0,minY=c.height,maxY=0;
+              for(let y=0;y<c.height;y++)for(let x=0;x<c.width;x++)if(a[(y*c.width+x)*4+3]>64){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
+              return {width:maxX-minX+1,height:maxY-minY+1,foot:maxY};}""")
+            page.mouse.move(cx+64, cy+55, steps=8)
+            expect(layer).to_have_attribute("data-direction", "downRight")
+            expect(layer).to_have_attribute("data-fading", "false")
+            frame(expected)
+            expect(layer.locator("img")).to_have_count(1)
+            expect(layer.locator("img").first).to_have_attribute("src", FRAMES[PACK["gaze"]["downRight"]])
+            pose = mount.evaluate("""e=>{const s=getComputedStyle(e),m=new DOMMatrix(s.transform);
+              return {transform:s.transform,origin:s.transformOrigin,dx:m.e,dy:m.f}}""")
+            assert pose["transform"] != "none" and abs(pose["dx"]) < .001 and abs(pose["dy"]) < .001, pose
+            assert robot.locator(".robot-indicator").evaluate("e=>getComputedStyle(e).display") == "none"
+            page.mouse.move(340,500)
+            page.wait_for_function("petPackState.timer===null&&!petPackState.gazeActive")
+            frame(expected)
+            expect(layer.locator("img")).to_have_count(0)
+            return {"pose": pose, "silhouette": silhouette, "frame": expected}
+
+        waiting_pose = stable_pose("waiting", PACK["animations"]["waiting"]["frames"][0])
+        page.wait_for_function("petPackState.poseMotion===null")
+        page.evaluate("""()=>{const image=document.querySelector('#robot-avatar .pet-pack-frame'),layer=document.querySelector('.pet-pack-gaze-blend');
+          window.automaticPoseChanges=[];window.automaticPoseObserver=new MutationObserver(entries=>{
+            for(const entry of entries)if(entry.attributeName==='src'){
+              window.automaticPoseChanges.push({frame:petPackState.frame,gazeChildren:layer.children.length,
+                animations:image.getAnimations().map(a=>({duration:a.effect.getTiming().duration,iterations:a.effect.getTiming().iterations}))});
+            }});
+          window.automaticPoseObserver.observe(image,{attributes:true,attributeFilter:['src']});}""")
+        req("clearItems")
+        req("restart")
+        page.wait_for_function("!refreshing")
+        page.evaluate("refreshStatus(true)")
+        expect(robot).to_have_attribute("data-mood", "busy")
+        page.wait_for_function("petPackState.poseMotion===null")
+        automatic = page.evaluate("()=>{window.automaticPoseObserver.disconnect();return window.automaticPoseChanges}")
+        assert automatic == [{"frame": PACK["animations"]["busy"]["frames"][0], "gazeChildren": 0,
+                               "animations": [{"duration": 180, "iterations": 1}]}], automatic
+        busy_pose = stable_pose("busy", PACK["animations"]["busy"]["frames"][0])
+        expect(page.locator("#waiting-relay")).to_be_hidden()
+        assert abs(waiting_pose["silhouette"]["width"]-busy_pose["silhouette"]["width"]) <= 5
+        assert abs(waiting_pose["silhouette"]["foot"]-busy_pose["silhouette"]["foot"]) <= 2
+        receipt["anchoredStatusPose"] = {"waiting": waiting_pose, "busy": busy_pose, "headStickerHidden": True}
+        receipt["automaticPoseTransition"] = automatic
+
+        # A failed status snapshot is neutral/idle, not a fabricated waiting or
+        # working state. The genuine idle standing pose still supports nine-way gaze.
+        req("fail", {"on": True})
+        req("restart")
+        page.wait_for_function("!refreshing")
+        page.evaluate("refreshStatus(true)")
+        expect(robot).to_have_attribute("data-mood", "idle")
+        frame(PACK["animations"]["idle"]["frames"][0])
         def gaze_frame(direction):
             expect(layer).to_have_attribute("data-direction", direction)
             expect(layer.locator(".pet-pack-gaze-image").first).to_have_attribute("src", FRAMES[PACK["gaze"][direction]])
@@ -156,18 +218,27 @@ try:
         receipt["sharpGaze"]={"stableOriginal320":True,"canvasCount":0,"maxLayerImages":max(x["n"] for x in trace),"fadeObserved":True,"settledSingleImage":True}
         page.mouse.move(max(1,cx-45),cy,steps=4)
         gaze_frame("left")
-        expect(robot).to_have_attribute("data-mood","waiting")
+        expect(robot).to_have_attribute("data-mood","idle")
         page.screenshot(path=str(OUTPUT.parent / "goose-pet-gaze.png"))
         third = mount.evaluate("(e)=>getComputedStyle(e).transform")
         assert third != second, (second,third)
         page.mouse.move(340,500)
-        frame(PACK["animations"]["waiting"]["frames"][0])
+        frame(PACK["animations"]["idle"]["frames"][0])
         page.wait_for_function("getComputedStyle(document.getElementById('robot-avatar')).transform==='none'")
         page.wait_for_function("petPackState.timer===null&&!petPackState.playing&&!petPackState.gazeActive")
         expect(layer).to_have_attribute("data-active", "false")
         expect(layer.locator("img")).to_have_count(0)
         receipt["direction"] = {"right":first, "settled":second, "left":third, "stopped":True}
 
+        req("fail", {"on": False})
+        bot_name = next(b["name"] for b in req("bots") if b["id"] == "A")
+        req("newItem", {"bot": bot_name, "uid": "goose-wait", "chat": "review"})
+        req("restart")
+        page.wait_for_function("!refreshing")
+        page.evaluate("refreshStatus(true)")
+        expect(robot).to_have_attribute("data-mood", "waiting")
+        frame(PACK["animations"]["waiting"]["frames"][0])
+        expect(page.locator("#waiting-relay")).to_be_visible()
         actions = []
         for name in PACK["clickActions"][:3]:
             robot.click()
