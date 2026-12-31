@@ -1,0 +1,192 @@
+/* v035 pixel workspace: one layout, one theme source, four independent local scenes. */
+:root.light {
+  --bg: #fff;
+  --fg: #2c273b;
+  --surface: #fff;
+  --folder-surface: #fff;
+  --card-base: #fff;
+  --line: #ddd9e7;
+  --tree: #d8d0e4;
+  --muted: #68647a;
+  --hover: #f3f0f7;
+  --selection: #e9e3fa;
+  --marker: #8168b2;
+  --accent: #684e9e;
+  --focus: #7556b8;
+  --folder-0: #456da2;
+  --folder-1: #37826e;
+  --folder-2: #8065b2;
+  --folder-3: #996b3f;
+  --folder-4: #a85e91;
+  --folder-5: #3e8399;
+  --about-particle-a: #315e83;
+  --about-particle-b: #377777;
+  --about-particle-c: #624d8b;
+  color-scheme: light;
+  color: var(--fg);
+  background: var(--bg);
+}
+:root.dark {
+  --bg: #131625;
+  --fg: #e8e4f3;
+  --surface: #131625;
+  --folder-surface: #131625;
+  --card-base: #191d30;
+  --line: #39334c;
+  --tree: #4a405e;
+  --muted: #afa9c2;
+  --hover: #26243d;
+  --selection: #302a4e;
+  --marker: #ad93eb;
+  --accent: #c6b2ff;
+  --focus: #ad93eb;
+  --folder-0: #91b9ff;
+  --folder-1: #80ccbe;
+  --folder-2: #bca8ec;
+  --folder-3: #e0b480;
+  --folder-4: #d7a0d0;
+  --folder-5: #88cbdc;
+  --about-particle-a: #a6c9ff;
+  --about-particle-b: #9ce1db;
+  --about-particle-c: #c9b4f8;
+  color-scheme: dark;
+  color: var(--fg);
+  background: var(--bg);
+}
+:root body,
+:root body .shell {
+  background: var(--bg);
+  color: var(--fg);
+}
+.shell {
+  padding: 9px 10px 12px;
+}
+.pixel-banner {
+  height: 84px;
+  min-height: 84px;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: space-between;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: 8px 8px 6px;
+  border-radius: 12px;
+  margin: 0 0 8px;
+  gap: 4px;
+  color: var(--hero-fg);
+  background: var(--hero-base);
+}
+.pixel-banner[data-scene='sunrise'] {
+  --hero-base: #f6c7a0;
+  --hero-fg: #332846;
+  --hero-muted: #453a55;
+  --hero-control: #fff9;
+  --hero-particle-a: #312452;
+  --hero-particle-b: #3a314f;
+  --hero-particle-c: #58334a;
+  --hero-particle-size: 0.85;
+  --hero-shade: linear-gradient(90deg, #fff8 0%, #fff3 58%, transparent 100%);
+}
+.pixel-banner[data-scene='day'] {
+  --hero-base: #a6d7eb;
+  --hero-fg: #273656;
+  --hero-muted: #2f4261;
+  --hero-control: #fff9;
+  --hero-particle-a: #17274d;
+  --hero-particle-b: #214d5a;
+  --hero-particle-c: #47306f;
+  --hero-particle-size: 0.85;
+  --hero-shade: linear-gradient(90deg, #fff7 0%, #fff2 58%, transparent 100%);
+}
+.pixel-banner[data-scene='dusk'] {
+  --hero-base: #72548d;
+  --hero-fg: #fff8f4;
+  --hero-muted: #fff5ef;
+  --hero-control: #1c173a99;
+  --hero-particle-a: #fff0e1;
+  --hero-particle-b: #ffe9fc;
+  --hero-particle-c: #cdeaff;
+  --hero-shade: linear-gradient(90deg, #2a1848b8 0%, #36245766 53%, transparent 100%);
+}
+.pixel-banner[data-scene='night'] {
+  --hero-base: #222744;
+  --hero-fg: #f4f0ff;
+  --hero-muted: #e8dcff;
+  --hero-control: #171930b8;
+  --hero-particle-a: #f1e7ff;
+  --hero-particle-b: #d5d9ff;
+  --hero-particle-c: #a7e9fa;
+  --hero-shade: linear-gradient(90deg, #14162c9c 0%, #171a3355 57%, transparent 100%);
+}
+.pixel-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  pointer-events: none;
+  background-image: var(--scene-art, none);
+  background-size: cover;
+  background-position: center;
+  image-rendering: pixelated;
+}
+.pixel-banner:after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--hero-shade);
+}
+.pixel-hero {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  height: 32px;
+}
+.pixel-hero h1 {
+  flex: 1;
+  min-width: 0;
+  font-size: 17px;
+  font-weight: 720;
+  color: var(--hero-fg);
+  letter-spacing: 0.3px;
+}
+.pixel-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 5px;
+  height: 29px;
+}
+.pixel-banner button {
+  flex: none;
+  background: var(--hero-control);
+  border: 1px solid color-mix(in srgb, var(--hero-fg) 16%, transparent);
+  color: var(--hero-fg);
+  border-radius: 8px;
+}
+.pixel-banner .icon-button {
+  width: 27px;
+  height: 27px;
+}
+.pixel-banner .bento-toggle {
+  height: 27px;
+  min-height: 27px;
+  padding: 3px 8px;
+}
+.pixel-banner button:hover,
+.pixel-banner button:focus-visible {
+  background: color-mix(in srgb, var(--hero-control) 70%, var(--hero-fg));
+  color: var(--hero-fg);
+}
+.pixel-banner .bento-toggle[aria-pressed='true'] {
+  background: var(--hero-control);
+  color: var(--hero-fg);
+}
+.pixel-banner .title-stage,
+.pixel-banner .title-plain {
+  height: 26px;
+  line-height: 26px;
+}

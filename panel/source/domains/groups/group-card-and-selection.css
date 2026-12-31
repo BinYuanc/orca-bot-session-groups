@@ -1,0 +1,86 @@
+.g {
+  padding: 6px 7px 8px;
+  margin: 0 0 13px;
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--group-color) 6.5%, var(--card-base));
+  border: 1px solid color-mix(in srgb, var(--group-color) 18%, transparent);
+}
+.g[data-closed='true'] {
+  padding-bottom: 6px;
+}
+.g[data-color='none'] {
+  --group-color: var(--muted);
+  background: transparent;
+  border-color: var(--line);
+}
+.g:not([data-color]) {
+  background: color-mix(in srgb, var(--fg) 4.5%, var(--card-base));
+  border: 1px dashed color-mix(in srgb, var(--muted) 27%, transparent);
+}
+.ghead,
+.g:not([data-color]) .ghead {
+  background: transparent;
+  padding: 1px 4px 1px 12px;
+  border-radius: 10px;
+  gap: 5px;
+  min-height: 37px;
+}
+.ghead::before {
+  content: '';
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 23px;
+  border-radius: 99px;
+  background: var(--group-color);
+}
+.ghead:hover,
+.g:not([data-color]) .ghead:hover {
+  background: color-mix(in srgb, var(--group-color) 7%, transparent);
+}
+.g .group-icon {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--group-color) 12%, var(--card-base));
+  border: 1px solid color-mix(in srgb, var(--group-color) 25%, transparent);
+}
+.g .name {
+  font-weight: 680;
+}
+.g .row .name {
+  font-weight: 450;
+}
+.g .row.selected .name {
+  font-weight: 650;
+}
+.g .count {
+  background: color-mix(in srgb, var(--group-color) 12%, var(--card-base));
+  color: var(--group-color);
+  border-radius: 99px;
+}
+.row {
+  margin: 2px 0 1px 30px;
+  padding: 0 3px 0 6px;
+  border-radius: 9px;
+  min-height: 32px;
+}
+.row::before,
+.row::after {
+  display: none;
+}
+.row:hover {
+  background: color-mix(in srgb, var(--group-color) 9%, transparent);
+}
+.row.selected {
+  background: var(--selection);
+  box-shadow: inset 2px 0 0 var(--marker);
+}
+.g .actions {
+  padding-left: 26px;
+}
+.drop .ghead {
+  background: color-mix(in srgb, var(--group-color) 11%, transparent);
+}

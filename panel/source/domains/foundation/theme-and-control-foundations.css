@@ -1,0 +1,110 @@
+/* Orca Session Groups: quiet navigation system. Original CSS, no external assets. */
+:root {
+  color-scheme: light dark;
+  font:
+    13px/1.45 system-ui,
+    'Microsoft YaHei UI',
+    'Microsoft YaHei',
+    sans-serif;
+  --bg: var(--orca-background, #f2f0ea);
+  --fg: var(--orca-foreground, #2b2f33);
+  --surface: color-mix(in srgb, var(--bg) 78%, #c8c2b4);
+  --folder-surface: var(--surface);
+  --line: var(--orca-border, color-mix(in srgb, var(--fg) 10%, var(--bg)));
+  --muted: color-mix(in srgb, var(--fg) 76%, var(--surface));
+  --hover: color-mix(in srgb, var(--fg) 6%, var(--surface));
+  --selection: color-mix(in srgb, var(--surface) 70%, #617892);
+  --marker: color-mix(in srgb, #596f87 85%, var(--surface));
+  --focus: #506c8a;
+  --accent: #435d78;
+  --home: #80643d;
+  --folder-0: #365f90;
+  --folder-1: #347760;
+  --folder-2: #69538f;
+  --folder-3: #8d6637;
+  --folder-4: #845673;
+  --folder-5: #3c7187;
+  color: var(--fg);
+  background: var(--bg);
+}
+:root.dark {
+  --bg: var(--orca-background, #22282d);
+  --fg: var(--orca-foreground, #e8e9e7);
+  --surface: color-mix(in srgb, var(--bg) 86%, #3a4249);
+  --selection: color-mix(in srgb, var(--surface) 70%, #7b8fa6);
+  --marker: #8296ab;
+  --focus: #97b0cc;
+  --accent: #a3b9ce;
+  --home: #d2b38b;
+  --folder-0: #8bb7df;
+  --folder-1: #8ed0b4;
+  --folder-2: #bca9df;
+  --folder-3: #d8b47f;
+  --folder-4: #d1a2bc;
+  --folder-5: #90bfd3;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not(.light) {
+    --bg: var(--orca-background, #22282d);
+    --fg: var(--orca-foreground, #e8e9e7);
+    --surface: color-mix(in srgb, var(--bg) 86%, #3a4249);
+    --selection: color-mix(in srgb, var(--surface) 70%, #7b8fa6);
+    --marker: #8296ab;
+    --focus: #97b0cc;
+    --accent: #a3b9ce;
+    --home: #d2b38b;
+    --folder-0: #8bb7df;
+    --folder-1: #8ed0b4;
+    --folder-2: #bca9df;
+    --folder-3: #d8b47f;
+    --folder-4: #d1a2bc;
+    --folder-5: #90bfd3;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: var(--surface);
+  min-width: 0;
+  color: var(--fg);
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+select {
+  cursor: pointer;
+}
+button {
+  border: 0;
+  background: transparent;
+  border-radius: 6px;
+  padding: 0;
+}
+button:focus-visible,
+select:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 1.5px solid var(--focus);
+  outline-offset: 1px;
+}
+button:disabled {
+  opacity: 0.48;
+  cursor: wait;
+}
+svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 1.55;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+  flex: none;
+}

@@ -1,0 +1,67 @@
+/* v0.3.7 polish: peripheral dots, fold preview, heat short time, cron tag, tree hover, sleek tooltip */
+:root {
+  --mono: ui-monospace, 'Segoe UI', Consolas, 'SFMono-Regular', monospace;
+  --heat-hot: #0d8a6a;
+  --heat-cold: color-mix(in srgb, var(--muted) 68%, transparent);
+  --tip-bg: rgba(24, 22, 38, 0.94);
+  --tip-fg: #f4f2fb;
+  --tip-line: rgba(255, 255, 255, 0.14);
+  --grp-wait: #c97818;
+  --grp-run: #187d6c;
+  --grp-wait-glow: rgba(201, 120, 24, 0.36);
+  --grp-run-glow: rgba(24, 125, 108, 0.32);
+}
+:root.dark {
+  --heat-hot: #6dddc5;
+  --heat-cold: color-mix(in srgb, var(--muted) 58%, transparent);
+  --tip-bg: rgba(12, 14, 28, 0.96);
+  --tip-fg: #f1eefc;
+  --tip-line: rgba(173, 147, 235, 0.3);
+  --grp-wait: #ffc17b;
+  --grp-run: #6dddc5;
+  --grp-wait-glow: rgba(255, 193, 123, 0.42);
+  --grp-run-glow: rgba(109, 221, 197, 0.36);
+}
+.meta {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+.row .meta,
+.home-open .meta {
+  font-size: 10.5px;
+}
+.meta[data-heat='hot'] {
+  color: var(--heat-hot);
+  font-weight: 650;
+}
+.meta[data-heat='warm'] {
+  color: color-mix(in srgb, var(--fg) 78%, var(--muted));
+}
+.meta[data-heat='cool'] {
+  color: var(--muted);
+}
+.meta[data-heat='cold'] {
+  color: var(--heat-cold);
+  opacity: 0.82;
+}
+.row.selected .meta[data-heat='hot'] {
+  color: var(--heat-hot);
+}
+.cron-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 2.5px;
+  flex: none;
+  font: 600 9.5px/1 var(--mono);
+  color: var(--muted);
+  padding: 2px 4.5px;
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--muted) 13%, transparent);
+}
+.cron-tag svg {
+  width: 9.5px;
+  height: 9.5px;
+  stroke-width: 2;
+}

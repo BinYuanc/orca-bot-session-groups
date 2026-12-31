@@ -1,0 +1,182 @@
+(function setupRobotGaze() {
+  const robot = $('pixel-robot');
+  if (!robot) return;
+  const body = robot.querySelector('.bot-body'),
+    head = robot.querySelector('.bot-head'),
+    eyes = robot.querySelector('.bot-eyes'),
+    avatar = $('robot-avatar');
+  const eyeBalls = [...robot.querySelectorAll('.bot-eye-ball')],
+    sockets = [...robot.querySelectorAll('.orb-socket')],
+    shines = [...robot.querySelectorAll('.bot-eye-shine')],
+    shines2 = [...robot.querySelectorAll('.bot-eye-shine2')],
+    spec = robot.querySelector('.orb-spec');
+  let tx = 0,
+    ty = 0,
+    tp = 0,
+    cx = 0,
+    cy = 0,
+    cp = 0,
+    vx = 0,
+    vy = 0,
+    vp = 0,
+    sx = 0,
+    sy = 0,
+    raf = 0;
+  const setShift = (el, x, y, rot = 0, isSvg = true) => {
+    if (!el) return;
+    if (isSvg)
+      el.setAttribute('transform', x || y ? 'translate(' + x.toFixed(3) + ' ' + y.toFixed(3) + ')' : '');
+    else
+      el.style.transform =
+        x || y
+          ? 'translate3d(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px,0) rotate(' + rot.toFixed(2) + 'deg)'
+          : '';
+  };
+  const apply = () => {
+    const gain = 0.45 + 0.8 * cp;
+    // Curved spherical arc: gentle downward tuck on extreme left/right gaze
+    const arcY = cx * cx * 0.38 * gain;
+    setShift(body, cx * 0.85 * gain, cy * 0.6 * gain, 0, true);
+    setShift(head, cx * 1.8 * gain, cy * 1.25 * gain + arcY * 0.5, 0, true);
+    setShift(eyes, cx * 3.15 * gain, cy * 2.2 * gain + arcY, 0, true);
+    setShift(avatar, cx * 2.7 * gain, cy * 1.9 * gain, cx * 6.5 * gain, false);
+    // True 3D spherical foreshortening: far eye narrows slightly more when turning left/right
+    const ry = 3.05 * (1 - Math.min(1, Math.abs(cy)) * 0.1 * gain);
+    const rxL = 1.95 * (1 - Math.max(0, -cx) * 0.22 * gain - Math.max(0, cx) * 0.05 * gain);
+    const rxR = 1.95 * (1 - Math.max(0, cx) * 0.22 * gain - Math.max(0, -cx) * 0.05 * gain);
+    if (eyeBalls.length === 2) {
+      eyeBalls[0].setAttribute('rx', rxL.toFixed(3));
+      eyeBalls[0].setAttribute('ry', ry.toFixed(3));
+      eyeBalls[1].setAttribute('rx', rxR.toFixed(3));
+      eyeBalls[1].setAttribute('ry', ry.toFixed(3));
+    }
+    if (sockets.length === 2) {
+      sockets[0].setAttribute('rx', (rxL + 0.3).toFixed(3));
+      sockets[0].setAttribute('ry', (ry + 0.18).toFixed(3));
+      sockets[1].setAttribute('rx', (rxR + 0.3).toFixed(3));
+      sockets[1].setAttribute('ry', (ry + 0.18).toFixed(3));
+    }
+    if (shines.length === 2) {
+      shines[0].setAttribute('rx', ((0.72 * rxL) / 1.95).toFixed(3));
+      shines[1].setAttribute('rx', ((0.72 * rxR) / 1.95).toFixed(3));
+    }
+    if (shines2.length === 2) {
+      shines2[0].setAttribute('cx', (10.55 - cx * 0.16).toFixed(3));
+      shines2[1].setAttribute('cx', (18.75 - cx * 0.16).toFixed(3));
+    }
+    if (spec) {
+      spec.setAttribute('cx', (10.2 - cx * 1.15 * gain).toFixed(3));
+      spec.setAttribute('cy', (7.4 - cy * 0.75 * gain).toFixed(3));
+    }
+    if (Math.abs(cx) > 0.003 || Math.abs(cy) > 0.003 || cp > 0.005) {
+      sx = cx * (0.4 + 2.4 * cp);
+      sy = cy * (0.25 + 1.4 * cp);
+      const rot = cx * (1.0 + 4.6 * cp);
+      robot.style.transform =
+        'translate3d(' + sx.toFixed(2) + 'px,' + sy.toFixed(2) + 'px,0) rotate(' + rot.toFixed(2) + 'deg)';
+    } else {
+      sx = 0;
+      sy = 0;
+      robot.style.transform = '';
+    }
+  };
+  const stop = () => {
+    if (raf) {
+      cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  };
+  const zero = () => {
+    tx = ty = tp = cx = cy = cp = vx = vy = vp = sx = sy = 0;
+    apply();
+  };
+  const reset = () => {
+    tx = 0;
+    ty = 0;
+    tp = 0;
+    if (motionMedia.matches) {
+      stop();
+      zero();
+      return;
+    }
+    schedule();
+  };
+  const tick = () => {
+    raf = 0;
+    if (motionMedia.matches || document.hidden) {
+      zero();
+      return;
+    }
+    // Critically damped second-order spring for smooth, rounded turns
+    vx = (vx + (tx - cx) * 0.11) * 0.68;
+    vy = (vy + (ty - cy) * 0.11) * 0.68;
+    vp = (vp + (tp - cp) * 0.09) * 0.72;
+    cx += vx;
+    cy += vy;
+    cp += vp;
+    if (
+      Math.abs(tx - cx) + Math.abs(vx) < 0.004 &&
+      Math.abs(ty - cy) + Math.abs(vy) < 0.004 &&
+      Math.abs(tp - cp) + Math.abs(vp) < 0.004
+    ) {
+      cx = tx;
+      cy = ty;
+      cp = tp;
+      vx = vy = vp = 0;
+      apply();
+      return;
+    }
+    apply();
+    schedule();
+  };
+  const schedule = () => {
+    if (!raf && !motionMedia.matches && !document.hidden) raf = requestAnimationFrame(tick);
+  };
+  document.addEventListener(
+    'pointermove',
+    (e) => {
+      if (motionMedia.matches || e.pointerType === 'touch' || document.hidden) return;
+      // Only react when cursor is at or above 主聊天 (pinned home row) / header zone
+      const zoneEl = list.querySelector('.pinned') || $('pixel-header');
+      const zoneBottom = zoneEl ? zoneEl.getBoundingClientRect().bottom + 6 : 160;
+      if (e.clientY > zoneBottom) {
+        reset();
+        return;
+      }
+      const r = robot.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      // Subtract current sway so target center never feeds back or jitters
+      const baseCx = r.left + r.width / 2 - sx,
+        baseCy = r.top + r.height / 2 - sy;
+      const rawX = e.clientX - baseCx,
+        rawY = e.clientY - baseCy;
+      const dist = Math.hypot(rawX, rawY);
+      let dx = rawX / 44,
+        dy = rawY / 38;
+      const len = Math.hypot(dx, dy);
+      if (len > 1) {
+        dx /= len;
+        dy /= len;
+      }
+      tx = dx;
+      ty = dy;
+      tp = Math.pow(Math.max(0, 1 - dist / 190), 1.15);
+      schedule();
+    },
+    { passive: true },
+  );
+  document.addEventListener('pointerleave', reset, { passive: true });
+  window.addEventListener('blur', reset, { passive: true });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      stop();
+      zero();
+    }
+  });
+  motionMedia.addEventListener?.('change', () => {
+    if (motionMedia.matches) {
+      stop();
+      zero();
+    }
+  });
+})();

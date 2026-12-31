@@ -1,5 +1,6 @@
+import {panelDeclarations} from './panel-declarations.mjs';
 import fs from 'node:fs';import vm from 'node:vm';import path from 'node:path';import {pathToFileURL} from 'node:url';import assert from 'node:assert/strict';
-const dir=process.argv[2],{makeApi}=await import(pathToFileURL(path.join(dir,'src/worker.ts')));const html=fs.readFileSync(path.join(dir,'panel/index.html'),'utf8');const src=html.split(/\r?\n/).filter(x=>/^(const recent=|function orderedRows\(|function hiddenIds\(|function visibleChats\(|function hiddenChats\()/.test(x)).join('\n');const data=new Map(),base=Date.now()-100000;
+const dir=process.argv[2],{makeApi}=await import(pathToFileURL(path.join(dir,'src/worker.ts')));const src=panelDeclarations(dir,['recent','groupChatSort','orderedRows','hiddenIds','visibleChats','hiddenChats']);const data=new Map(),base=Date.now()-100000;
 const chats=[{id:'home',home:true,lastActivityAt:base+8},...Array.from({length:80},(_,i)=>({id:'c'+i,lastActivityAt:base+i}))];
 const st={get:async k=>structuredClone(data.get(k)??null),set:async(k,v)=>data.set(k,structuredClone(v))};
 const run=async a=>a[1]==='list'?{bots:[{id:'A',name:'alpha'},{id:'B',name:'beta'}]}:{chats:a.at(-1)==='alpha'?chats:[{id:'c1'},{id:'other'}]};

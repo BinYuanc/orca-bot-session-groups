@@ -1,0 +1,71 @@
+.sort-grip {
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 24px;
+  flex: none;
+  opacity: 0;
+  pointer-events: none;
+  cursor: grab;
+  touch-action: none;
+  color: var(--muted);
+  border-radius: 5px;
+}
+.sort-grip svg {
+  width: 15px;
+  height: 15px;
+  stroke-width: 1.4;
+}
+.ghead:hover > .sort-grip,
+.ghead:focus-within > .sort-grip,
+.row:hover > .sort-grip,
+.row:focus-within > .sort-grip,
+.sort-grip:focus-visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.sort-grip:hover {
+  background: var(--hover);
+}
+.sort-grip:active {
+  cursor: grabbing;
+}
+@media (pointer: coarse) {
+  .sort-grip {
+    opacity: 0.65;
+    pointer-events: auto;
+  }
+}
+.sort-source {
+  opacity: 0 !important;
+  transition: none !important;
+}
+.sort-peer {
+  transition: transform 150ms cubic-bezier(0.2, 0.75, 0.3, 1);
+  position: relative;
+  z-index: 1;
+}
+.sort-ghost {
+  position: fixed !important;
+  margin: 0 !important;
+  z-index: 120 !important;
+  pointer-events: none !important;
+  opacity: 1 !important;
+  overflow: hidden;
+  background: var(--card-base) !important;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 6px 16px color-mix(in srgb, var(--fg) 16%, transparent);
+  will-change: transform;
+}
+.sort-ghost.sort-invalid {
+  opacity: 0.6 !important;
+}
+.sort-ghost .sort-grip {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .sort-peer {
+    transition: none;
+  }
+}

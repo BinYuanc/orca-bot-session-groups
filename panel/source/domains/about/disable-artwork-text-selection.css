@@ -1,0 +1,7 @@
+.about-stage,
+.about-stage canvas,
+.title-stage,
+.title-stage canvas {
+  user-select: none;
+  -webkit-user-select: none;
+}

@@ -1,0 +1,102 @@
+.settings-page {
+  padding: 0 3px;
+}
+.settings-page .settings-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 3px 0 17px;
+}
+.settings-page h2 {
+  font-size: 15px;
+  margin: 0;
+  flex: 1;
+  font-weight: 650;
+}
+.settings-page h3 {
+  font-size: 12px;
+  color: var(--muted);
+  margin: 18px 0 6px;
+  font-weight: 650;
+  letter-spacing: 0.2px;
+}
+.settings-page .setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  min-height: 35px;
+}
+.settings-page label {
+  min-width: 0;
+}
+.settings-page select {
+  max-width: 53%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+  border-radius: 6px;
+}
+.settings-page input[type='checkbox'] {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.settings-page button.action {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 7px 9px;
+}
+.settings-page button.action:hover {
+  background: var(--hover);
+}
+.settings-page button.primary {
+  background: var(--selection);
+  color: var(--fg);
+  font-weight: 650;
+  padding: 7px 11px;
+  border: 1px solid var(--line);
+}
+.settings-page button.primary:hover {
+  background: color-mix(in srgb, var(--fg) 13%, var(--surface));
+}
+.settings-page p.help {
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 8px 0 10px;
+}
+.settings-page .data-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 8px;
+}
+.settings-page textarea {
+  font: 11px/1.5 monospace;
+  resize: vertical;
+  min-height: 130px;
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  padding: 8px;
+  background: var(--bg);
+  color: var(--fg);
+}
+.settings-preview {
+  margin: 10px 0;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--hover);
+  padding: 10px;
+  font-size: 12px;
+}
+.settings-preview strong {
+  display: block;
+  margin-bottom: 4px;
+}
+:root[data-settings='true'] .tabs {
+  display: none;
+}

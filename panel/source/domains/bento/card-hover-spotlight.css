@@ -1,0 +1,35 @@
+.bento-card:not(.needs) {
+  transition: border-color 150ms;
+}
+.bento-open {
+  cursor: pointer;
+}
+.bento-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(
+    150px circle at var(--mx, 50%) var(--my, 50%),
+    color-mix(in srgb, var(--accent) 18%, transparent),
+    transparent 72%
+  );
+  opacity: 0;
+  transition: opacity 180ms ease;
+  z-index: 1;
+}
+.bento-card[data-spotlight='true']::after {
+  opacity: 1;
+}
+.bento-cards {
+  row-gap: 10px;
+}
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  .bento-card::after {
+    display: none;
+  }
+  .bento-card {
+    transition: none !important;
+  }
+}

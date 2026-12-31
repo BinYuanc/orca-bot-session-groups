@@ -1,0 +1,27 @@
+.bento-toggle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  min-height: 27px;
+  background: var(--card-base);
+}
+.bento-toggle:hover,
+.bento-toggle[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 9%, var(--card-base));
+  color: var(--fg);
+}
+:root[data-secondary='true'] #bento-toggle {
+  display: none;
+}
+:root[data-bento='true'] #bots,
+:root[data-bento='true'] #add {
+  display: none;
+}

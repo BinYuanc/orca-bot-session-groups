@@ -1,0 +1,21 @@
+const glyphs = {
+  cube: "<path d='m12 2 9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10'/>",
+  code: "<path d='m7 7-5 5 5 5m10-10 5 5-5 5m-4-13-2 16'/>",
+  layers: "<path d='m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5'/>",
+  grid: "<rect x='3' y='3' width='7' height='7' rx='1'/><rect x='14' y='3' width='7' height='7' rx='1'/><rect x='3' y='14' width='7' height='7' rx='1'/><rect x='14' y='14' width='7' height='7' rx='1'/>",
+  sun: "<circle cx='12' cy='12' r='4'/><path d='M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2'/>",
+  moon: "<path d='M20 15a9 9 0 0 1-11-11A9 9 0 1 0 20 15Z'/>",
+  pin: "<path d='M16 3 21 8l-5 1-3 5v3l-3-3-3-3h3l5-3zM10 14l-6 6'/>",
+  check: "<path d='m5 12 4 4L19 6'/>",
+  bot: "<path d='M5 6h14v11H5zM8 3v3m8-3v3M8 17v3m8-3v3M2 10v4m20-4v4'/><path d='M9 11h.01M15 11h.01M10 14h4'/>",
+  down: "<path d='m6 9 6 6 6-6'/>",
+  right: "<path d='m9 6 6 6-6 6'/>",
+  plus: "<path d='M12 5v14M5 12h14'/>",
+  refresh: "<path d='M20 11a8 8 0 1 0-2.1 6.3M20 5v6h-6'/>",
+  folder: "<path d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/>",
+  folderOpen:
+    "<path d='M3 8V6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v2M3 19 5.6 10h15.9L19 20H4a1 1 0 0 1-1-1z'/>",
+  chat: "<path d='M20 11a7.2 7.2 0 0 1-7.5 7H7l-4 3v-6.5A7 7 0 0 1 3 11c0-4 3.8-7 8.5-7S20 7 20 11z'/>",
+  home: "<path d='M3 11 12 4l9 7M5 10v10h5v-6h4v6h5V10'/>",
+  more: "<circle cx='5' cy='12' r='1'/><circle cx='12' cy='12' r='1'/><circle cx='19' cy='12' r='1'/>",
+};

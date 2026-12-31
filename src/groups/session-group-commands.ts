@@ -1,0 +1,168 @@
+import { randomUUID } from 'node:crypto'
+import type { State, Root, Obj } from '../shared/configuration-types.ts'
+import type { SessionDirectory, Chat } from '../orca-client/local-session-directory.ts'
+import type { PluginStateStore } from '../storage/plugin-state-store.ts'
+import { bad, strings } from '../shared/value-validation.ts'
+import { iconValid, colorOf, colorValid } from '../domain-model/appearance-assets.ts'
+import { nameOf, partition } from '../domain-model/group-state-schema.ts'
+
+const recent = (a: Chat, b: Chat) => (b.lastActivityAt ?? 0) - (a.lastActivityAt ?? 0)
+const visibleOrder = (rows: Chat[], s: State, group: string | null) => {
+  const at = new Map(s.order.map((id, i) => [id, i])),
+    map = new Map(s.links.map((x) => [x.chat, x.group])),
+    hidden = new Set(s.hidden)
+  return rows
+    .filter((c) => !c.home && !hidden.has(c.id) && (map.get(c.id) ?? null) === group)
+    .sort(
+      (a, b) =>
+        (at.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (at.get(b.id) ?? Number.MAX_SAFE_INTEGER) ||
+        recent(a, b)
+    )
+}
+
+export function createGroupCommands(store: PluginStateStore, directory: SessionDirectory) {
+  const { serialize, root, getState, writeState, commit } = store
+  const { members, rows, owner, checkOrd } = directory
+  const mutate = async (r: Root, s: State, p: Obj) => {
+    const g = s.groups.find((v) => v.id === p.group),
+      unique = (n: string) =>
+        n !== '未分组' &&
+        !s.groups.some(
+          (x) =>
+            x.id !== (p.op === 'rename' ? p.group : null) &&
+            x.name.toLocaleLowerCase() === n.toLocaleLowerCase()
+        )
+    if (p.op === 'create' || p.op === 'rename') {
+      const n = nameOf(p.name)
+      if (!unique(n)) bad('该组名已存在')
+      if (p.op === 'create') {
+        if (s.groups.length >= 1000) bad('每个 Bot 最多 1000 个分组')
+        s.groups.push({ id: randomUUID(), name: n, fold: false })
+      } else if (g) g.name = n
+      else bad('分组不存在')
+    } else if (p.op === 'remove' && g) {
+      s.groups = s.groups.filter((x) => x.id !== g.id)
+      s.links = s.links.filter((x) => x.group !== g.id)
+      s.unfolded = true
+    } else if (p.op === 'fold' && p.group === null) s.unfolded = !s.unfolded
+    else if (p.op === 'fold' && g) g.fold = !g.fold
+    else if (p.op === 'style' && g) {
+      if (!colorValid(p.color) || (p.icon !== '' && !iconValid(p.icon))) bad('颜色或图标无效')
+      g.color = colorOf(p.color)
+      g.icon = p.icon
+    } else if (p.op === 'setGroupPinned' && g) {
+      if (typeof p.pinned !== 'boolean') bad('置顶值无效')
+      if (!!g.pinned === p.pinned) return false
+      g.pinned = p.pinned
+      s.groups = partition([...s.groups.filter((x) => x !== g), g])
+    } else if (p.op === 'setGroupSort' && g) {
+      if (!['recent', 'name', 'manual'].includes(p.sort)) bad('排序方式无效')
+      if (g.sort === p.sort) return false
+      g.sort = p.sort
+    } else if (p.op === 'moveGroupPosition' && g) {
+      if (r.prefs.groupSort !== 'manual') bad('仅手动模式可调整分组位置')
+      const peers = s.groups.filter((x) => !!x.pinned === !!g.pinned)
+      if (!Number.isInteger(p.index) || p.index < 0 || p.index >= peers.length) bad('分组位置无效')
+      const i = peers.indexOf(g)
+      if (i === p.index) return false
+      peers.splice(i, 1)
+      peers.splice(p.index, 0, g)
+      let k = 0
+      s.groups = s.groups.map((x) => (!!x.pinned === !!g.pinned ? peers[k++] : x))
+    } else if (p.op === 'chatIcon') {
+      checkOrd(p.bot, p.chat)
+      if (p.icon !== '' && !iconValid(p.icon)) bad('会话图标无效')
+      s.icons = s.icons.filter((x) => x.chat !== p.chat)
+      if (p.icon) s.icons.push({ chat: p.chat, icon: p.icon })
+    } else if (p.op === 'hide' || p.op === 'restore') {
+      checkOrd(p.bot, p.chat)
+      s.hidden = s.hidden.filter((x) => x !== p.chat)
+      if (p.op === 'hide') s.hidden.push(p.chat)
+    } else if (p.op === 'restoreAll') s.hidden = []
+    else if (['batchMove', 'batchHide', 'batchRestore'].includes(p.op)) {
+      const ids = strings(p.chats, '批量会话')
+      if (!ids.length || ids.length > 500) bad('一次选择 1 至 500 条会话')
+      for (const id of ids) checkOrd(p.bot, id)
+      if (p.op === 'batchMove') {
+        if (p.group !== null && !g) bad('目标分组不存在')
+        s.links = s.links.filter((l) => !ids.includes(l.chat))
+        if (g) for (const chat of ids) s.links.push({ chat, group: g.id })
+        s.order = s.order.filter((i) => !ids.includes(i))
+        s.order.push(...ids)
+      } else if (p.op === 'batchHide') {
+        s.hidden = [...new Set([...s.hidden, ...ids])]
+      } else {
+        s.hidden = s.hidden.filter((i) => !ids.includes(i))
+      }
+    } else if (p.op === 'move' && (p.group === null || g)) {
+      checkOrd(p.bot, p.chat)
+      s.links = s.links.filter((x) => x.chat !== p.chat)
+      if (g) s.links.push({ chat: p.chat, group: g.id })
+      s.order = s.order.filter((x) => x !== p.chat)
+      s.order.push(p.chat)
+    } else if (p.op === 'reorderGroupsExact') {
+      if (r.prefs.groupSort !== 'manual' || p.group !== null) bad('仅手动模式可拖动排序')
+      const ids = strings(p.groups, '分组顺序'),
+        before = s.groups.map((x) => x.id)
+      if (ids.length !== before.length || ids.some((id) => !before.includes(id)))
+        bad('分组列表已变化，请刷新后重试')
+      if (JSON.stringify(ids) === JSON.stringify(before)) return false
+      const by = new Map(s.groups.map((x) => [x.id, x]))
+      const next = ids.map((id) => by.get(id)!)
+      if (next.some((x, i) => !!x.pinned !== !!s.groups[i].pinned))
+        bad('置顶与普通分组不能跨区排序')
+      s.groups = next
+    } else if (p.op === 'reorderChatsExact' && (p.group === null || g)) {
+      if ((g?.sort ?? r.prefs.chatSort) !== 'manual') bad('仅手动模式可拖动排序')
+      const ids = strings(p.chats, '会话顺序'),
+        live = await rows(p.bot),
+        before = visibleOrder(live, s, p.group).map((c) => c.id)
+      if (ids.length !== before.length || ids.some((id) => !before.includes(id)))
+        bad('组内会话列表已变化，请刷新后重试')
+      if (JSON.stringify(ids) === JSON.stringify(before)) return false
+      const target = new Set(before)
+      let i = 0
+      const order = s.order.map((id) => (target.has(id) ? ids[i++] : id))
+      order.push(...ids.slice(i))
+      s.order = order
+    } else if (p.op === 'reorderGroup' && g) {
+      if (!['up', 'down'].includes(p.direction)) bad('排序方向无效')
+      const i = s.groups.indexOf(g),
+        j = i + (p.direction === 'up' ? -1 : 1)
+      if (
+        r.prefs.groupSort !== 'manual' ||
+        j < 0 ||
+        j >= s.groups.length ||
+        !!s.groups[j].pinned !== !!g.pinned
+      )
+        bad('已到边界或非手动模式')
+      ;[s.groups[i], s.groups[j]] = [s.groups[j], s.groups[i]]
+    } else if (p.op === 'reorderChat' && (p.group === null || g)) {
+      if (g?.sort && g.sort !== 'manual') bad('仅手动模式可排序')
+      checkOrd(p.bot, p.chat)
+      if (!['up', 'down'].includes(p.direction)) bad('排序方向无效')
+      const a = visibleOrder(members.get(p.bot) ?? [], s, p.group).map((c) => c.id),
+        i = a.indexOf(p.chat),
+        j = i + (p.direction === 'up' ? -1 : 1)
+      if (i < 0 || j < 0 || j >= a.length) bad('会话不在当前组或已到边界')
+      ;[a[i], a[j]] = [a[j], a[i]]
+      s.order = [...s.order.filter((x) => !a.includes(x)), ...a]
+    } else bad('分组不存在或操作无效')
+    return true
+  }
+  async function change(p: Obj) {
+    return serialize(async () => {
+      owner(p.bot)
+      const r = await root(),
+        s = await getState(r, p.bot)
+      if (s.rev !== p.rev) bad('分组已在别处更新，请刷新后重试')
+      if (!(await mutate(r, s, p))) return s
+      s.rev++
+      writeState(r, p.bot, s)
+      await commit(r)
+      return s
+    })
+  }
+  return { mutate, change }
+}
+export type GroupCommands = ReturnType<typeof createGroupCommands>

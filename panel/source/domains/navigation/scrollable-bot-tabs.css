@@ -1,0 +1,38 @@
+/* Keep full tab names readable at 310-350px instead of 预... / 前... */
+.pixel-banner .tabs {
+  gap: 2px;
+  scrollbar-width: none;
+  overflow-x: auto;
+  padding-right: 14px;
+  mask-image: linear-gradient(90deg, #000 90%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent 100%);
+}
+.pixel-banner .tabs:hover {
+  mask-image: none;
+  -webkit-mask-image: none;
+}
+.pixel-banner .tabs::-webkit-scrollbar {
+  display: none;
+}
+.pixel-banner .tabs .tab {
+  flex: 0 0 auto !important;
+  min-width: auto !important;
+  padding: 0 7px !important;
+  font-size: 12px;
+  gap: 4px;
+}
+.pixel-banner .tabs .tab-name {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pixel-banner .tabs .tab-badge {
+  width: auto !important;
+  min-width: 17px !important;
+  max-width: none !important;
+  padding: 0 4px !important;
+}
+.pixel-banner .tabs .tab-badge[data-visible='false'] {
+  display: none;
+}

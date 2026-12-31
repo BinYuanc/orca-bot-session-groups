@@ -1,0 +1,50 @@
+.actions {
+  padding: 6px 2px 7px 34px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.actions select,
+.edit input {
+  min-width: 0;
+  max-width: 100%;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  padding: 5px 7px;
+  border-radius: 6px;
+}
+.actions select {
+  flex: 1;
+}
+.actions button,
+.edit button {
+  padding: 5px 8px;
+  background: var(--hover);
+  border-radius: 6px;
+}
+.actions button:hover,
+.edit button:hover {
+  background: var(--selection);
+}
+.edit {
+  padding: 2px 2px 10px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.edit input {
+  flex: 1;
+  min-width: 80px;
+}
+.edit .hint {
+  flex-basis: 100%;
+  font-size: 12px;
+  color: var(--muted);
+}
+.edit button[type='submit'] {
+  background: var(--selection);
+  color: var(--fg);
+  font-weight: 650;
+}

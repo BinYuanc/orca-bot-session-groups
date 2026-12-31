@@ -1,0 +1,5 @@
+.pixel-banner[data-scene=sunrise]{--scene-art:url(data:image/webp;base64,<!-- @sky-sunrise -->)}
+.pixel-banner[data-scene=day]{--scene-art:url(data:image/webp;base64,<!-- @sky-day -->)}
+.pixel-banner[data-scene=dusk]{--scene-art:url(data:image/webp;base64,<!-- @sky-dusk -->)}
+.pixel-banner[data-scene=night]{--scene-art:url(data:image/webp;base64,<!-- @sky-night -->)}
+/* PIXEL_SCENE_ART */

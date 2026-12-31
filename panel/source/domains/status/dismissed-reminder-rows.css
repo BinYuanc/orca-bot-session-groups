@@ -1,0 +1,25 @@
+.restore-reminder-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 2px;
+  border-bottom: 1px solid var(--line);
+}
+.restore-reminder-main {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 3px 6px;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.restore-reminder-main .status-dot {
+  grid-column: 1;
+  grid-row: 1;
+}
+.restore-reminder-main .name {
+  grid-column: 2;
+}
+.restore-reminder-main .destination {
+  grid-column: 2;
+}

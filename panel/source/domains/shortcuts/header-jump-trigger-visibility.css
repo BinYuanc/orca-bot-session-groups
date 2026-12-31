@@ -1,0 +1,4 @@
+/* Temporarily hide 1-9 jump trigger per user request */
+#jump {
+  display: none !important;
+}

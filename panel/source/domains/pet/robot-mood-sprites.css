@@ -1,0 +1,108 @@
+.pixel-robot {
+  position: relative;
+  width: 31px;
+  height: 31px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  user-select: none;
+}
+.pixel-robot svg {
+  width: 29px;
+  height: 29px;
+  stroke: none;
+  fill: none;
+  image-rendering: pixelated;
+}
+.bot-shadow {
+  fill: #2a2251;
+}
+.bot-shell {
+  fill: #d8ccff;
+}
+.bot-shell-light {
+  fill: #fff2ed;
+}
+.bot-face {
+  fill: #28273f;
+}
+.bot-eye-open {
+  fill: #96f0dc;
+}
+.bot-eye-sleep {
+  fill: #b2b5e7;
+  display: none;
+}
+.bot-tip {
+  fill: #f8ac91;
+}
+.robot-indicator {
+  position: absolute;
+  right: -1px;
+  top: -3px;
+  width: 12px;
+  height: 12px;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  font: bold 12px/1 system-ui;
+  color: #593c1a;
+  background: #ffc77d;
+  border: 1px solid #ffeaab;
+  border-radius: 3px;
+  box-shadow: 0 1px 0 #47344f;
+  pointer-events: none;
+}
+.pixel-robot[data-mood='waiting'] .robot-indicator {
+  display: flex;
+}
+.pixel-robot[data-mood='waiting'] .robot-indicator:after {
+  content: '!';
+}
+.pixel-robot[data-mood='waiting'] .bot-eye-open {
+  fill: #ffc77d;
+}
+.pixel-robot[data-mood='busy'] .bot-eye-open {
+  fill: #80caff;
+}
+.pixel-robot[data-mood='busy'] .bot-tip {
+  fill: #89d9ff;
+}
+.pixel-robot[data-mood='sleep'] .bot-eye-open {
+  display: none;
+}
+.pixel-robot[data-mood='sleep'] .bot-eye-sleep {
+  display: block;
+}
+.pixel-robot[data-mood='sleep'] .robot-indicator {
+  display: flex;
+  background: #e0d5ff;
+  border-color: #efedff;
+  color: #495175;
+  width: 15px;
+}
+.pixel-robot[data-mood='sleep'] .robot-indicator:after {
+  content: 'zZ';
+  font-size: 9px;
+}
+.pixel-robot[data-mood='idle'] .bot-tip {
+  fill: #c5bedb;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pixel-robot[data-mood='busy'] svg {
+    animation: pixel-bob 1.2s steps(2, end) infinite;
+  }
+  .pixel-robot[data-mood='waiting'] .robot-indicator {
+    animation: pixel-alert 1.8s ease-in-out infinite;
+  }
+}
+@keyframes pixel-bob {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes pixel-alert {
+  50% {
+    opacity: 0.7;
+  }
+}

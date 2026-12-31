@@ -1,0 +1,76 @@
+<button
+  class="pixel-robot"
+  id="pixel-robot"
+  type="button"
+  aria-label="状态未确认；点击打招呼"
+  title="点击打招呼"
+  data-mood="idle"
+  ><svg viewBox="0 0 28 28" shape-rendering="geometricPrecision" aria-hidden="true">
+    <defs>
+      <radialGradient id="orb-grad" cx="35%" cy="28%" r="74%">
+        <stop offset="0%" stop-color="#ffffff" />
+        <stop offset="46%" stop-color="#f7f3ec" />
+        <stop offset="78%" stop-color="#dfd9ce" />
+        <stop offset="100%" stop-color="#b9b1a5" />
+      </radialGradient>
+      <radialGradient id="orb-eye-grad" cx="36%" cy="28%" r="78%">
+        <stop offset="0%" stop-color="#4c4c54" />
+        <stop offset="38%" stop-color="#17171b" />
+        <stop offset="100%" stop-color="#050507" />
+      </radialGradient>
+      <radialGradient id="orb-blush" cx="50%" cy="50%" r="50%">
+        <stop offset="0%" stop-color="#f2a294" stop-opacity=".62" />
+        <stop offset="100%" stop-color="#f2a294" stop-opacity="0" />
+      </radialGradient>
+    </defs>
+    <g class="bot-body">
+      <ellipse class="orb-drop" cx="14" cy="25.2" rx="7.8" ry="1.35" />
+      <circle class="orb-shell" cx="14" cy="13.8" r="11" />
+      <circle class="orb-rim" cx="14" cy="13.8" r="10.2" />
+      <ellipse class="orb-spec" cx="10.2" cy="7.4" rx="4.2" ry="1.9" transform="rotate(-22 10.2 7.4)" />
+      <ellipse class="orb-bounce" cx="17.2" cy="20.8" rx="4.5" ry="1.3" transform="rotate(-16 17.2 20.8)" />
+    </g>
+    <g class="bot-head">
+      <ellipse class="orb-blush" cx="7.6" cy="16.3" rx="2.6" ry="1.6" />
+      <ellipse class="orb-blush" cx="20.4" cy="16.3" rx="2.6" ry="1.6" />
+      <ellipse class="orb-socket" cx="9.9" cy="14" rx="2.25" ry="3.2" />
+      <ellipse class="orb-socket" cx="18.1" cy="14" rx="2.25" ry="3.2" />
+      <rect class="orb-mouth-dash" x="13.1" y="16.7" width="1.8" height=".8" rx=".4" />
+      <path class="orb-mouth-smile" d="M12.3 16.2Q14 17.7 15.7 16.2" />
+    </g>
+    <g class="bot-eyes">
+      <g class="bot-eye-open">
+        <ellipse class="bot-eye-ball" cx="9.9" cy="13.8" rx="1.95" ry="3.05" />
+        <ellipse class="bot-eye-shine" cx="9.25" cy="12.55" rx=".72" ry=".90" />
+        <circle class="bot-eye-shine2" cx="10.55" cy="14.9" r=".36" />
+        <ellipse class="bot-eye-ball" cx="18.1" cy="13.8" rx="1.95" ry="3.05" />
+        <ellipse class="bot-eye-shine" cx="17.45" cy="12.55" rx=".72" ry=".90" />
+        <circle class="bot-eye-shine2" cx="18.75" cy="14.9" r=".36" />
+        <path class="orb-lid" d="M7.4 12.1Q9.9 13.7 12.4 12.1L12.4 9.8L7.4 9.8Z" />
+        <path class="orb-lid" d="M15.6 12.1Q18.1 13.7 20.6 12.1L20.6 9.8L15.6 9.8Z" />
+      </g>
+      <g class="bot-eye-sleep">
+        <path d="M7.5 13.8Q9.9 15.5 12.3 13.8" />
+        <path d="M15.7 13.8Q18.1 15.5 20.5 13.8" />
+      </g>
+      <g class="bot-eye-happy">
+        <path d="M7.7 13.9Q9.9 10.9 12.1 13.9" />
+        <path d="M15.9 13.9Q18.1 10.9 20.3 13.9" />
+      </g>
+    </g>
+    <g class="orb-think">
+      <circle class="orb-think-bubble" cx="21.4" cy="6.6" r=".8" />
+      <circle class="orb-think-bubble" cx="24.2" cy="3.2" r="2.9" />
+      <ellipse class="orb-think-bubble" cx="22.1" cy="3.6" rx="1.6" ry="1.5" stroke="none" />
+      <ellipse class="orb-think-bubble" cx="26.3" cy="3.6" rx="1.5" ry="1.4" stroke="none" />
+      <circle class="orb-think-dot" cx="22.6" cy="3.4" r=".55" />
+      <circle class="orb-think-dot" cx="24.2" cy="3.4" r=".55" />
+      <circle class="orb-think-dot" cx="25.8" cy="3.4" r=".55" />
+    </g>
+    <g class="orb-zzz">
+      <text x="22.8" y="6.8" font-size="4.4">z</text>
+      <text x="25.0" y="3.8" font-size="5.6">Z</text>
+    </g></svg
+  ><span class="robot-avatar" id="robot-avatar" aria-hidden="true" hidden></span
+  ><span class="robot-indicator" aria-hidden="true"></span
+></button>

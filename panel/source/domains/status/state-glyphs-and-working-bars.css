@@ -1,0 +1,163 @@
+:root.light {
+  --run-state: #187d6c;
+  --needs-state: #b36119;
+  --done-state: #31825b;
+  --idle-state: #85858f;
+  --unknown-state: #8a8996;
+}
+:root.dark {
+  --run-state: #6dddc5;
+  --needs-state: #ffc084;
+  --done-state: #75c49b;
+  --idle-state: #b2b2c3;
+  --unknown-state: #8d90a3;
+}
+.status-dot,
+.status-dot.working,
+.status-dot.needs,
+.status-dot.done,
+.status-dot.idle,
+.status-dot.unknown {
+  width: 16px;
+  height: 16px;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  vertical-align: middle;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  animation: none;
+  line-height: 1;
+}
+.status-dot.working {
+  color: var(--run-state);
+}
+.status-dot.needs {
+  color: var(--needs-state);
+}
+.status-dot.done {
+  color: var(--done-state);
+}
+.status-dot.idle {
+  color: var(--idle-state);
+}
+.status-dot.unknown {
+  color: var(--unknown-state);
+}
+.status-dot .status-glyph,
+.row .open .status-dot .status-glyph {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  color: inherit;
+  fill: none;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.status-dot .status-unknown-core {
+  fill: currentColor;
+  stroke: none;
+}
+.status-wave {
+  width: 15px;
+  height: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+}
+.status-wave i {
+  width: 2px;
+  height: 7px;
+  border-radius: 2px;
+  background: currentColor;
+  display: block;
+}
+.status-wave i:nth-child(2) {
+  height: 12px;
+}
+.status-wave i:nth-child(3) {
+  height: 9px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-window-active='true'] .status-dot.working .status-wave i {
+    animation: status-bars 1.05s ease-in-out infinite alternate;
+    transform-origin: center;
+  }
+  :root[data-window-active='true'] .status-dot.working .status-wave i:nth-child(2) {
+    animation-delay: -0.43s;
+  }
+  :root[data-window-active='true'] .status-dot.working .status-wave i:nth-child(3) {
+    animation-delay: -0.73s;
+  }
+}
+@keyframes status-bars {
+  to {
+    transform: scaleY(0.4);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .status-wave i {
+    animation: none !important;
+  }
+}
+.slot-open .status-dot {
+  margin-right: 1px;
+}
+.home-icon svg,
+.g .group-icon svg {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.75;
+}
+.g .group-icon {
+  width: 18px;
+  height: 18px;
+}
+.row .open svg:not(.status-glyph) {
+  width: 15px;
+  height: 15px;
+}
+.bento-title .status-dot {
+  vertical-align: -3px;
+}
+.row .open .status-dot {
+  margin-left: 0;
+}
+.pixel-banner .pixel-meteor {
+  top: 24px;
+}
+@media (max-width: 320px) {
+  .pixel-banner {
+    padding-inline: 7px;
+    height: 114px;
+    min-height: 114px;
+  }
+  .pixel-banner .tab {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .pixel-banner .tab-badge {
+    width: 19px;
+    min-width: 19px;
+    max-width: 19px;
+  }
+  .pixel-banner .pixel-actions {
+    gap: 4px;
+  }
+  .row .open {
+    gap: 4px;
+  }
+  .status-dot,
+  .status-dot.working,
+  .status-dot.needs,
+  .status-dot.done,
+  .status-dot.idle,
+  .status-dot.unknown {
+    width: 15px;
+    height: 15px;
+  }
+}

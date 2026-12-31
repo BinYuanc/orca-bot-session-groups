@@ -1,0 +1,22 @@
+const iconNames = {
+    folder: '文件夹',
+    chat: '会话',
+    briefcase: '公文包',
+    chart: '图表',
+    book: '文档',
+    star: '星标',
+    cube: '立方体',
+    code: '代码',
+    layers: '层叠',
+  },
+  colorNames = {
+    auto: '自动',
+    none: '无色',
+    gray: '灰色',
+    0: '蓝色',
+    1: '青绿',
+    2: '紫色',
+    3: '暖棕',
+    4: '玫瑰',
+    5: '湖蓝',
+  };

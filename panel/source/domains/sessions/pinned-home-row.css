@@ -1,0 +1,65 @@
+#list {
+  padding: 0 1px;
+}
+.pinned {
+  padding-left: 0;
+  position: relative;
+  margin: 0 0 15px;
+  padding-bottom: 11px;
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+}
+.home-row {
+  position: relative;
+  min-height: 38px;
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 4%, var(--surface));
+  border: 1px solid var(--line);
+}
+.home-open {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  min-height: 37px;
+  padding: 5px 10px;
+}
+.home-open .name {
+  font-weight: 650;
+  flex: 1;
+  min-width: 0;
+}
+.home-open:hover {
+  background: var(--hover);
+}
+.home-open[aria-pressed='true'] {
+  background: var(--selection);
+  box-shadow: inset 2px 0 0 var(--marker);
+}
+.home-icon,
+.group-icon {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--group-color);
+  background: color-mix(in srgb, var(--group-color) 18%, var(--surface));
+}
+.home-icon {
+  --group-color: var(--home);
+}
+.home-icon svg,
+.group-icon svg {
+  width: 13px;
+  height: 13px;
+  stroke-width: 1.6;
+}
+.pin-label {
+  font-size: 10px;
+  color: var(--muted);
+  font-weight: 550;
+  white-space: nowrap;
+}

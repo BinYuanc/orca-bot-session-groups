@@ -1,0 +1,46 @@
+.pixel-meteor {
+  display: none;
+  position: absolute;
+  top: 34px;
+  right: 8px;
+  width: 5px;
+  height: 5px;
+  pointer-events: none;
+  z-index: 0;
+  background: #fffbe5;
+  box-shadow:
+    5px -4px 0 #ffe9fe,
+    10px -8px 0 #b4c5ff,
+    15px -12px 0 #a6b1ed,
+    20px -16px 0 #8079c7;
+  opacity: 0;
+}
+.pixel-meteor[data-active='true'] {
+  display: block;
+  animation: pixel-meteor 850ms steps(16, end) both;
+}
+@keyframes pixel-meteor {
+  0% {
+    opacity: 0;
+    transform: translate(12px, -30px);
+  }
+  15% {
+    opacity: 1;
+  }
+  70% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-220px, 54px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pixel-meteor[data-active='true'] {
+    display: none;
+  }
+  .pixel-robot svg,
+  .robot-indicator {
+    animation: none !important;
+  }
+}

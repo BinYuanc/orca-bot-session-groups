@@ -1,0 +1,9 @@
+.tab-loading {
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--accent);
+  line-height: 14px;
+}
+.tab[aria-busy='true'] {
+  opacity: 0.86;
+}

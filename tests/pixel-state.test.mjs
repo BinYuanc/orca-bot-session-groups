@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import '../panel/pixel-state.js';
+import '../panel/source/domains/foundation/scene-and-mascot-state.js';
 const {sceneAt,createTracker}=globalThis.PixelState;
 const hour=h=>new Date(2026,11,30,h,0,0).getTime();
 for(const [h,want] of [[0,'night'],[5,'night'],[6,'sunrise'],[8,'sunrise'],[9,'day'],[16,'day'],[17,'dusk'],[19,'dusk'],[20,'night'],[23,'night']])assert.equal(sceneAt(hour(h)),want);

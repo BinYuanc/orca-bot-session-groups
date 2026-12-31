@@ -1,0 +1,4 @@
+.pixel-banner[data-active='false'] .pixel-robot svg,
+.pixel-banner[data-active='false'] .robot-indicator {
+  animation: none !important;
+}

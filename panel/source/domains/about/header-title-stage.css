@@ -1,0 +1,39 @@
+.title-stage,
+.bar #panel-title.title-stage {
+  position: relative;
+  height: 24px;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow: visible;
+  flex: 1;
+  white-space: nowrap;
+}
+.title-plain {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  white-space: nowrap;
+  line-height: 24px;
+}
+.title-stage[data-canvas='true'] .title-plain {
+  opacity: 0;
+}
+.title-stage .about-canvas {
+  position: absolute;
+  left: -18px;
+  top: -22px;
+  width: calc(100% + 36px);
+  height: calc(100% + 44px);
+  pointer-events: none;
+  z-index: 2;
+}
+@media (prefers-reduced-motion: reduce), (pointer: coarse) {
+  .title-stage .title-plain {
+    opacity: 1;
+  }
+  .title-stage .about-canvas {
+    display: none !important;
+  }
+}
